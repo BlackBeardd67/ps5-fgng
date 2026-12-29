@@ -85,7 +85,7 @@ vào PS5.
 
 Tệp `status.txt` trong cùng thư mục ghi `lsfg4=state 3` là đang chạy. LSFG 4.0 không tách riêng giao diện game nên chữ trên
 màn hình có thể nhoè, và tốn GPU hơn MOTION, FSR3; thấy khó chịu thì chuyển sang FSR3. Số đo của tác giả gốc:
-[docs/LSFG4.md](https://github.com/thanhsondev/ps5-fgng/blob/lsfg4/docs/LSFG4.md). Đừng chia sẻ `Lossless.dll` và gói này.
+[docs/LSFG4.md](docs/LSFG4.md). Đừng chia sẻ `Lossless.dll` và gói này.
 
 Từng bước có ảnh và bảng sửa lỗi: **[docs/HUONG_DAN_CAI_DAT.md](docs/HUONG_DAN_CAI_DAT.md)**.
 
@@ -102,4 +102,5 @@ FGNG do [bsk193](https://github.com/bsk193) và [Sword](https://github.com/Sword
 đóng góp cho dự án đó. Hồ sơ game 01.003.001 là của jamesst20 ([PR #281](https://github.com/Swordpdf/ps5-fgng/pull/281)).
 Bản vá: PSVIETHOA. Danh sách đầy đủ: [README tiếng Anh](README.md#credits).
 
-Giấy phép GPL-3.0-or-later ([LICENSE](LICENSE)). Mã nguồn đầy đủ nằm trong kho này.
+Giấy phép GPL-3.0-or-later ([LICENSE](LICENSE)). Mã nguồn đầy đủ nằm trong kho này:
+nhánh `main` là của bản LSFG 4.0, tag [v1.0.0-psvh1](https://github.com/thanhsondev/ps5-fgng/tree/v1.0.0-psvh1) là của bản thường.

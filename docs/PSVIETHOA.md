@@ -54,7 +54,7 @@ On 01.003.001 the optional patches made for VI-Patch (vignette, lens flare, dept
 
 ### LSFG 4.0
 
-`ps5-fg-ng-1.0.0-psvh1-lsfg4.elf` (branch `lsfg4`) is the same with LSFG 4.0 in MOTION's place. It holds nothing of
+`ps5-fg-ng-1.0.0-psvh1-lsfg4.elf` (branch `main`) is the same with LSFG 4.0 in MOTION's place. It holds nothing of
 Lossless Scaling: make the pack `lsfg4.ngp` from your own `Lossless.dll` 3.3.0.0 with the page
 [docs/builder](https://swordpdf.github.io/ps5-fgng/builder/) in your browser and put it on the console as
 `/data/ps5-fg-ng/lsfg4.ngp`. Do not share `Lossless.dll` or the pack.

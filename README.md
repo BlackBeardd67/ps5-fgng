@@ -83,7 +83,7 @@ goes on the console.
 5. Send the **lsfg4** `.elf` and set **Generator** to **MOTION**: LSFG 4.0 runs in its place.
 
 `status.txt` in that folder says `lsfg4=state 3` when it runs. LSFG 4.0 has no UI masks, so the HUD can smear, and
-it takes more of the GPU than MOTION or FSR3; FSR3 stays one setting away. Measurements: [docs/LSFG4.md](https://github.com/thanhsondev/ps5-fgng/blob/lsfg4/docs/LSFG4.md). Do not share `Lossless.dll` or the pack.
+it takes more of the GPU than MOTION or FSR3; FSR3 stays one setting away. Measurements: [docs/LSFG4.md](docs/LSFG4.md). Do not share `Lossless.dll` or the pack.
 
 ## Problems
 
@@ -96,6 +96,9 @@ Problems with this fork go to [PSVIETHOA](https://psviethoa.com), not to the ori
 
 `make all` builds everything and runs the tests on a PC; the [reference](docs/REFERENCE.md#build) lists the tools.
 `loader/` is the file you send, `core/` runs in the game, `shaders/` holds the generators' GPU code.
+
+`main` is the source of the LSFG 4.0 file. The source of the file without it is the tag
+[v1.0.0-psvh1](https://github.com/thanhsondev/ps5-fgng/tree/v1.0.0-psvh1).
 
 ## Credits
 
