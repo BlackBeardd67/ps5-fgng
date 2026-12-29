@@ -83,6 +83,8 @@ Lossless Scaling: make the pack `lsfg4.ngp` from your own `Lossless.dll` 3.3.0.0
 
 ### Cách dùng
 
+Hướng dẫn từng bước có ảnh, gồm cả cách dùng `Lossless.dll`: **[HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md)**. Tóm tắt:
+
 1. Bật ShadowMount+ trước (bản chính thức cũng cần).
 2. Đóng game, gửi **một** tệp `.elf` lên cổng 9021. Màn hình báo tên phiên bản và PSVIETHOA là đã nhận.
 3. Mở game, bấm tạm dừng: Settings > FGNG Settings.
