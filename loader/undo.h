@@ -122,9 +122,16 @@ static inline int ng_only_nops(const uint8_t *b, uint32_t n)
     return 1;
 }
 
-/* a load into eax that a repack made a constant: mov eax, imm32 or xor eax, eax, then nothing but no-operations */
-static inline int ng_limit_constant(const uint8_t *b, uint32_t n)
+/* The limiter's place p as a repack made it a constant. A load into eax: mov eax, imm32 or xor eax, eax, then nothing but
+ * no-operations. The flip rate (shipped code of 12 or 13 bytes that ends in cmovb esi): mov esi, 0 .. 3, the shipped
+ * code's own xor of the register the game uses as 0 after it, then nothing but no-operations */
+static inline int ng_limit_constant(const struct ng_limiter *p, const uint8_t *b)
 {
+    const uint32_t n = p->bytes;
+    if (n >= 12) {
+        const uint8_t *zero = p->was + (n - 10); /* 45 31 xx: after mov esi, of 2 or 3 bytes */
+        return b[0] == 0xbe && b[1] <= 3 && !b[2] && !b[3] && !b[4] && !memcmp(b + 5, zero, 3) && ng_only_nops(b + 8, n - 8);
+    }
     if (n >= 5 && b[0] == 0xb8)
         return ng_only_nops(b + 5, n - 5);
     return n >= 2 && (b[0] == 0x31 || b[0] == 0x33) && b[1] == 0xc0 && ng_only_nops(b + 2, n - 2);
@@ -132,7 +139,8 @@ static inline int ng_limit_constant(const uint8_t *b, uint32_t n)
 
 /* What place `p` of the profile's unlock[] holds in this copy: 0 the game's shipped bytes, 1 lifted, -1 neither. Lifted
  * is NG's own `now`; for a write of the frame step also any no-operations; and for the step itself (step 1) also another
- * float above 0 and below the shipped one, as a repack for 60 FPS may have (1/60 s): shorter than the game's own */
+ * float below the shipped one, as a repack for 60 FPS may have (1/60 s): shorter than the game's own, and not below NG's
+ * own 1/3000 s (a smaller one is no frame step) */
 static inline int ng_limit_holds(const struct ng_patch *p, int step, const uint8_t have[8])
 {
     if (!memcmp(have, p->was, p->bytes))
@@ -140,10 +148,11 @@ static inline int ng_limit_holds(const struct ng_patch *p, int step, const uint8
     if (!memcmp(have, p->now, p->bytes) || (!step && ng_only_nops(have, p->bytes)))
         return 1;
     if (step && p->bytes == 4) {
-        float now, was;
+        float now, was, least;
         memcpy(&now, have, 4);
         memcpy(&was, p->was, 4);
-        if (now > 0.0f && now < was)
+        memcpy(&least, p->now, 4);
+        if (now > least && now < was)
             return 1;
     }
     return -1;
@@ -152,10 +161,10 @@ static inline int ng_limit_holds(const struct ng_patch *p, int step, const uint8
 /* one place of the frame limit in the launch stop: what it held, and what goes in (send 0: nothing) */
 struct ng_limit_place {
     uint32_t at, bytes;
-    uint8_t had[8], put[8];
+    uint8_t had[16], put[16];
     int send;
 };
-#define NG_LIMIT_PLACES 8
+#define NG_LIMIT_PLACES (4u + NG_RELIMITS)
 
 struct ng_limit_plan {
     struct ng_limit_place place[NG_LIMIT_PLACES];
@@ -196,12 +205,12 @@ static inline void ng_limit_plan(struct ng_limit_plan *l, const struct ng_game *
         l->sends += q->send;
         l->repack += q->send && !lift;
     }
-    for (int i = 0; i < 4 && game->relimit[i].at; i++) {
+    for (unsigned i = 0; i < NG_RELIMITS && game->relimit[i].at; i++) {
         const struct ng_limiter *p = &game->relimit[i];
         struct ng_limit_place *q = &l->place[l->n++];
         q->at = p->at, q->bytes = p->bytes;
         memcpy(q->put, p->was, p->bytes);
-        q->send = rd(pid, base + p->at, q->had, p->bytes) == 0 && ng_limit_constant(q->had, p->bytes);
+        q->send = rd(pid, base + p->at, q->had, p->bytes) == 0 && ng_limit_constant(p, q->had);
         l->came_limiter += q->send;
         l->sends += q->send;
         l->repack += q->send;

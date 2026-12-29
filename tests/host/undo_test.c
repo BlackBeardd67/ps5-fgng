@@ -253,7 +253,7 @@ static void ship(const struct ng_game *g)
     memset(mem, 0xcc, sizeof mem);
     for (int i = 0; i < 4 && g->unlock[i].at; i++)
         memcpy(mem + LOW(g->unlock[i].at), g->unlock[i].was, g->unlock[i].bytes);
-    for (int i = 0; i < 4 && g->relimit[i].at; i++)
+    for (int i = 0; i < (int)NG_RELIMITS && g->relimit[i].at; i++)
         memcpy(mem + LOW(g->relimit[i].at), g->relimit[i].was, g->relimit[i].bytes);
 }
 
@@ -263,7 +263,7 @@ static int as_wanted(const struct ng_game *g, int lift)
     int ok = 1;
     for (int i = 0; i < 4 && g->unlock[i].at; i++)
         ok = ok && !memcmp(mem + LOW(g->unlock[i].at), lift ? g->unlock[i].now : g->unlock[i].was, g->unlock[i].bytes);
-    for (int i = 0; i < 4 && g->relimit[i].at; i++)
+    for (int i = 0; i < (int)NG_RELIMITS && g->relimit[i].at; i++)
         ok = ok && !memcmp(mem + LOW(g->relimit[i].at), g->relimit[i].was, g->relimit[i].bytes);
     return ok;
 }
@@ -278,7 +278,8 @@ static void test_limit(const struct ng_game *g)
     int tried, unlocks = 0;
     while (unlocks < 4 && g->unlock[unlocks].at)
         unlocks++;
-    EXPECT(unlocks == 3 && g->relimit[0].bytes == 6 && g->relimit[1].bytes == 7 && !g->relimit[2].at);
+    EXPECT(unlocks == 3 && g->relimit[0].bytes == 6 && g->relimit[1].bytes == 7 && g->relimit[2].bytes == 12 &&
+           g->relimit[3].bytes == 12 && g->relimit[4].bytes == 13 && !g->relimit[5].at);
     EXPECT(g->unlock_data == g->unlock[2].at && g->unlock[2].bytes == 4);
 
     /* as shipped: 30 to 60 writes nothing, a mode above lifts every place */
@@ -290,8 +291,9 @@ static void test_limit(const struct ng_game *g)
     EXPECT(l.known && l.sends == 3 && !l.repack);
     EXPECT(ng_limit_write(&l, lwr, 1, 0, &tried) && writes == 3 && as_wanted(g, 1));
 
-    /* the repacks: lifted by NG's bytes or by other no-operations, the step NG's or 1/60, the limiter 60 or 0 */
-    for (int kind = 0; kind < 8; kind++)
+    /* the repacks: lifted by NG's bytes or by other no-operations, the step NG's or 1/60, the limiter 60 or 0, the flip
+     * rate as shipped or forced ("full refresh" 0, "40 FPS" 2) */
+    for (int kind = 0; kind < 24; kind++)
         for (int lift = 0; lift < 2; lift++) {
             ship(g);
             for (int i = 0; i < 3; i++)
@@ -302,9 +304,16 @@ static void test_limit(const struct ng_game *g)
                 memcpy(mem + LOW(g->unlock[2].at), &step60, 4);
             memcpy(mem + LOW(g->relimit[0].at), kind & 4 ? xor6 : mov60_6, 6);
             memcpy(mem + LOW(g->relimit[1].at), kind & 4 ? xor7 : mov60, 7);
+            for (int i = 2; kind >= 8 && i < 5; i++) {
+                uint8_t *m = mem + LOW(g->relimit[i].at);
+                memcpy(m, kind >= 16 ? "\xbe\x02\0\0\0" : "\xbe\0\0\0\0", 5);
+                memcpy(m + 5, i == 4 ? "\x45\x31\xff" : "\x45\x31\xf6", 3);
+                memset(m + 8, 0x90, g->relimit[i].bytes - 8);
+            }
+            const int limiter = kind >= 8 ? 5 : 2;
             memcpy(before, mem, sizeof mem);
             ng_limit_plan(&l, g, lrd, 1, 0, lift);
-            EXPECT(l.known && l.came_lifted == 3 && l.came_limiter == 2 && l.repack == (lift ? 2 : 5));
+            EXPECT(l.known && l.came_lifted == 3 && l.came_limiter == limiter && l.repack == limiter + (lift ? 0 : 3));
             /* every write in turn fails, once without going in and once with: the copy is as it came again */
             for (int f = 0; f < 2 * l.sends; f++) {
                 memcpy(mem, before, sizeof mem);
@@ -333,10 +342,16 @@ static void test_limit(const struct ng_game *g)
 
     /* bytes NG does not know, a longer step than the game's, a place that cannot be read: nothing of unlock[] is
      * written in any mode; a limiter place that is neither shipped nor a constant is left alone */
-    for (int kind = 0; kind < 4; kind++)
+    for (int kind = 0; kind < 7; kind++)
         for (int lift = 0; lift < 2; lift++) {
             ship(g);
             memcpy(mem + LOW(g->unlock[1].at), g->unlock[1].now, 8);
+            if (kind == 4) /* a float far below any frame step */
+                memcpy(mem + LOW(g->unlock[2].at), "\x01\x02\x03\x04", 4);
+            if (kind == 5) /* the flip rate made another register's, or no rate at all */
+                memcpy(mem + LOW(g->relimit[2].at), "\xbe\0\0\0\0\x45\x31\xff\x90\x90\x90\x90", 12);
+            if (kind == 6)
+                memcpy(mem + LOW(g->relimit[4].at), "\xbe\x3c\0\0\0\x45\x31\xff\x90\x90\x90\x90\x90", 13);
             if (kind == 0)
                 memcpy(mem + LOW(g->unlock[0].at), "\xe9\x10\x20\x30\x40\x90\x90\x90", 8);
             if (kind == 1)
@@ -346,9 +361,10 @@ static void test_limit(const struct ng_game *g)
             memcpy(before, mem, sizeof mem);
             rd_fails = kind == 2;
             ng_limit_plan(&l, g, lrd, 1, 0, lift);
-            if (kind == 3) {
+            if (kind == 3 || kind > 4) {
+                const struct ng_limiter *p = &g->relimit[kind == 3 ? 0 : kind == 5 ? 2 : 4];
                 EXPECT(l.known && !l.came_limiter && ng_limit_write(&l, lwr, 1, 0, &tried) &&
-                       !memcmp(mem + LOW(g->relimit[0].at), before + LOW(g->relimit[0].at), 6));
+                       !memcmp(mem + LOW(p->at), before + LOW(p->at), p->bytes));
                 continue;
             }
             EXPECT(!l.known && !l.sends && ng_limit_write(&l, lwr, 1, 0, &tried) && !memcmp(mem, before, sizeof mem));

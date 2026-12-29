@@ -538,8 +538,11 @@ static const struct ng_game *version_of(const char *title, pid_t pid, uint64_t b
     if (!base)
         return NULL;
     const long long start = ng_inject_proc_start(pid);
-    if (known.game && known.pid == pid && start >= 0 && known.start == start && ng_game_has_title(known.game, title))
+    if (known.game && known.pid == pid && start >= 0 && known.start == start && ng_game_has_title(known.game, title)) {
+        /* `acc` may be new since (each launch begins with one): the range again, this version's code segment */
+        acc.code_pid = pid, acc.code_lo = base, acc.code_hi = base + known.game->pad_hi;
         return known.game;
+    }
     /* the raw way for this process's own code while it runs (loader/access.h code_pid): up to the end of the longest
      * code segment of the title's versions, which every one of them has mapped (code, then read-only data) */
     acc.code_pid = pid, acc.code_lo = base, acc.code_hi = 0;
@@ -549,10 +552,16 @@ static const struct ng_game *version_of(const char *title, pid_t pid, uint64_t b
     for (unsigned g = 0; g < ng_game_count; g++)
         if (ng_game_has_title(ng_games[g], title) && register_shape(ng_games[g], pid, base)) {
             known.pid = pid, known.start = start, known.game = ng_games[g];
+            acc.code_hi = base + ng_games[g]->pad_hi;
             return ng_games[g];
         }
     return NULL;
 }
+
+/* the process the last launch looked at: the probe goes into no other (a game closed and started again between them has
+ * had no launch: its shared block and its hooks are not NG's to write) */
+static pid_t launched_pid;
+static long long launched_start = -1;
 
 /* the first profile that names `title`: the game's profile until its version is known (the name and the texts are
  * the same in all of them; every place in the game is read only with the version's own profile) */
@@ -947,8 +956,9 @@ int ng_inject_closefix(const struct ng_launch_result *r, int write, char *why, s
         snprintf(why, cap, "no game process");
         return 3;
     }
-    /* the game's program mapped (a start left alone is seen as early as the launch's): its base, then its register
-     * import readable, as the launch's look waits for them; up to 15 s */
+    /* the game's program mapped (a start left alone is seen as early as the launch's): its base, then its version known
+     * by its register import, as the launch's look waits for them; up to 15 s. r->game may be the title's first profile
+     * until then, and the fix's place is another version's */
     uint64_t base = 0;
     int mapped = 0;
     for (unsigned t = 0; t < 15000 && !mapped; t += 10) {
@@ -962,13 +972,15 @@ int ng_inject_closefix(const struct ng_launch_result *r, int write, char *why, s
             snprintf(why, cap, "%s", NG_STALE_WHY);
             return 3;
         }
-        uint8_t b[6];
-        mapped = base && rd(pid, base + game->register_stub, b, sizeof b) == 0;
-        if (!mapped)
+        const struct ng_game *v = version_of(found_title, pid, base);
+        mapped = v != NULL;
+        if (v)
+            game = v;
+        else
             sleep_ms(10);
     }
     if (!mapped) {
-        snprintf(why, cap, "the game's program could not be read in 15 s");
+        snprintf(why, cap, "the game's version could not be told in 15 s");
         return 3;
     }
     const struct ng_patch_io io = { pid, base, rd, wr };
@@ -996,7 +1008,9 @@ int ng_inject_closefix(const struct ng_launch_result *r, int write, char *why, s
 
 int32_t ng_inject_step_count(struct ng_launch_result *r)
 {
-    if (r->step_count < 0 && r->unlock > 0 && r->game && r->base && r->pid > 0 && !gone(r->pid))
+    /* asked again until it is a rate (the object is made after the launch; 0 until the game fills it in). At 30 to 60
+     * too (unlock 0): the first lift while the game runs compares the step with 1 / N */
+    if ((r->step_count < 1 || r->step_count > 240) && r->unlock >= 0 && r->game && r->base && r->pid > 0 && !gone(r->pid))
         r->step_count = step_count(r->game, r->pid, r->base, ui_rd);
     return r->step_count;
 }
@@ -1116,13 +1130,26 @@ int ng_inject_launch(struct ng_launch_result *r, unsigned wait_seconds, int (*wa
     last_wr.n = 0, last_wr.ms = 0;
 
     const struct ng_game *game = NULL;
+    launched_pid = 0, launched_start = -1;
     pid_t pid = find_game(&game);
     if (pid > 0) { /* already running: only what an earlier run left there can be used */
         r->game = game, r->pid = pid, r->pid_start = ng_inject_proc_start(pid);
+        launched_pid = pid, launched_start = r->pid_start;
         ng_bb("launch: a game runs already, pid %d: about to read NG's launch block in it", (int)pid);
         const uint64_t base = proc_ok(pid) ? (uint64_t)kernel_dynlib_mapbase_addr(pid, 0) : 0;
-        if (base && rd(pid, base + game->shared_at + NG_LAUNCH_OFFSET, &r->launch, sizeof r->launch) == 0 &&
-            r->launch.magic == NG_LAUNCH_MAGIC) {
+        /* only with the version's own profile: another version's places are other things in this game */
+        const struct ng_game *v = version_of(found_title, pid, base);
+        for (int i = 0; !v && base && i < 20 && !gone(pid); i++)
+            sleep_ms(50), v = version_of(found_title, pid, base);
+        if (v)
+            game = v, r->game = v;
+        /* the block alone is no proof that the hook went in (a launch whose slot was not written, its block left): the
+         * blob counted a call, or the register slot still points into the code padding */
+        uint64_t to = 0;
+        if (v && rd(pid, base + game->shared_at + NG_LAUNCH_OFFSET, &r->launch, sizeof r->launch) == 0 &&
+            r->launch.magic == NG_LAUNCH_MAGIC &&
+            (r->launch.calls || (rd(pid, base + game->register_slot, &to, 8) == 0 && to >= base + game->pad_lo &&
+                                 to < base + game->pad_hi))) {
             r->already = r->hooked = 1;
             ng_gametab_attach(game, &(struct ng_patch_io){ pid, base, rd, wr });
             return NG_INJ_OK;
@@ -1139,6 +1166,7 @@ int ng_inject_launch(struct ng_launch_result *r, unsigned wait_seconds, int (*wa
     if (pid <= 0)
         STOP(NG_INJ_NO_GAME, "no supported game was started in %u s", wait_seconds);
     r->game = game, r->pid = pid, r->pid_start = ng_inject_proc_start(pid);
+    launched_pid = pid, launched_start = r->pid_start;
     ng_bb("launch: game process seen, pid %d (%s)", (int)pid, game->name);
     if (starting && !starting()) /* the loader leaves this start alone (loader/life.c): nothing is written */
         STOP(NG_INJ_LEFT, "this game start is left as it is");
@@ -1334,7 +1362,8 @@ look:
                      limit.came_limiter, limit.known ? "" : ", not all of it known to NG", limit.sends, limit.repack);
     /* its two functions are looked up below, in every mode: the blob asks the screen at each start */
     l.hz_want = hz120 ? 1u : ng_mode_asks_120hz(mode) ? 2u : 0u;
-    r->unlock = lift ? (unlock_ok ? 1 : -1) : 0;
+    /* -1 at 30 to 60 too: a copy whose limit NG cannot tell is not "the game's own", and no change while it runs */
+    r->unlock = limit.known ? lift : -1;
     /* the one line with fsync while the game is held (it also puts the lines above on the disk): the whole plan */
     ng_bb("launch: stopped; console %s%s, mode %d, made for %d; about to look up the system's functions and the video "
           "output's (120 Hz %s), then write the launch block at %#llx, the launch blob at %#llx, the memory budget (%d "
@@ -1417,6 +1446,11 @@ look:
         ng_bb_nosync("launch: a write failed: the frame limit (%d places) and the memory budget (%d places, %d in) put "
                      "back%s", limit_tried, budget_tried, r->budget_places, undo_failed ? ", NOT all of them" : "");
         r->budget_places = 0;
+    }
+    if (!ok) { /* the slot is the game's own: no block that a loader sent later would take for a launch that went in */
+        const uint64_t none = 0;
+        if (wr(pid, launch_at, &none, sizeof none) != 0)
+            ng_bb_nosync("launch: the launch block's mark could not be taken out");
     }
     if (ok) /* what a repacked program came with and got the game's own bytes for this start (status.txt frame_limit=) */
         r->repack_limit = limit.repack;
@@ -1810,12 +1844,16 @@ int ng_inject_probe(struct ng_inject_result *r, const char *image_path, struct n
         STOP(NG_INJ_NO_GAME, "no supported game is running");
     r->game = game;
     const long long pid_start = ng_inject_proc_start(pid); /* the stops below check that the pid is still this game */
+    if (launched_pid && (pid != launched_pid || (launched_start >= 0 && pid_start >= 0 && pid_start != launched_start)))
+        STOP(NG_INJ_GAME_GONE, "the game this launch was for ended, and another start of it runs");
     ng_bb("probe: game pid %d: about to read its flip import and spare data", (int)pid);
     const uint64_t base = !gone(pid) && proc_ok(pid) ? (uint64_t)kernel_dynlib_mapbase_addr(pid, 0) : 0;
     if (!base && proc_refused(pid))
         STOP(NG_INJ_INTERNAL, NG_STALE_WHY);
     if (!base)
         STOP(NG_INJ_NO_GAME, "the game's base address is not known to the system");
+    if (version_of(found_title, pid, base) != game) /* find_game had only the title's first profile */
+        STOP(NG_INJ_OTHER_VERSION, "the game's version could not be told");
     live_pid = pid, live_pid_start = pid_start;
     const struct ng_live_io live = { pid, base, live_rd, wr, live_wr_sys, live_hold, live_resume, sleep_ms, live_note };
 

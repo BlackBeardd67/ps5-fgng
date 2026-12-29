@@ -203,7 +203,9 @@ void ng_patch_reset(void)
 {
     for (int f = 0; f < P.files; f++)
         free(P.file[f].buf);
+    const struct ng_game *const want = P.want; /* the version seen last: settings read again in its launch are for it */
     memset(&P, 0, sizeof P);
+    P.want = want;
     memset(&W, 0, sizeof W);
 }
 
@@ -880,6 +882,7 @@ int ng_patch_plan_launch(const struct ng_game *game, const uint8_t *raw, struct 
                          char *menu_why, size_t cap)
 {
     W.keeps = 0; /* nothing kept until a plan stands */
+    xml_for(game); /* before the places are chosen: the lines to keep clear of are this version's, not the title's first */
     if (cap)
         menu_why[0] = 0;
     int level = ng_patch_plan_pad(game, raw, p, NG_PLACE_PIECES);
@@ -1156,6 +1159,9 @@ static const char *keep_hit(const struct ng_game *g, uint32_t off, uint32_t n, u
     for (int i = 0; i < 4 && g->unlock[i].at; i++)
         if (overlaps(off, n, g->unlock[i].at, g->unlock[i].bytes))
             return "the frame limit NG lifts";
+    for (unsigned i = 0; i < NG_RELIMITS && g->relimit[i].at; i++)
+        if (overlaps(off, n, g->relimit[i].at, g->relimit[i].bytes))
+            return "the game's frame limiter, which NG keeps as shipped";
     if (overlaps(off, n, g->shared_at, g->shared_bytes) || overlaps(off, n, g->other_fg_at, g->other_fg_bytes))
         return "NG's shared data";
     return NULL;

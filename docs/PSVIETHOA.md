@@ -14,7 +14,7 @@ byte: only the loader, the game profiles and the settings page changed.
 | --- | --- |
 | Firmware | every firmware of FGNG 1.0.0, and 14.20, 14.22, 14.23, 14.40 and **14.42** |
 | Game | GTA VI **01.002.001** (PPSA38500) and **01.003.001** (PPSA01547, PPSA38500), told apart by itself at each start |
-| Copies | the game as shipped, and repacked or translated ones (the PSVIETHOA Vietnamese release included) with the 30 FPS limit untouched, "60 FPS" or "unlock FPS" in their eboot |
+| Copies | the game as shipped, and repacked or translated ones (the PSVIETHOA Vietnamese release included) with the 30 FPS limit untouched, or "60 FPS", "unlock FPS", "full refresh" or "40 FPS" in their eboot |
 
 ### What changed
 
@@ -27,8 +27,12 @@ byte: only the loader, the game profiles and the settings page changed.
   30 → 60 gives the game its own limit back for that start. Nothing on the disk is changed.
 - **Code that cannot be read while the game runs** (some copies and firmwares): the version is told all the same, so the
   start is no longer refused as "no version NG knows", and a failed read no longer takes 01.003.001 for 01.002.001.
-- **A crash with translated copies of 01.003.001**: the Settings tab's words lay over those of the translation's own
+- **A conflict with translated copies of 01.003.001**: the Settings tab's words lay over those of the translation's own
   code. They moved.
+- **Never another version's places, never another start of the game**: nothing is read from or written to the game until
+  its version is known, and FGNG's core goes only into the start it prepared.
+- **XML patches for 01.003.001** are read for that version before FGNG picks its own places, so the two keep clear of
+  each other.
 - **Slow starts**: FGNG waits 90 s for the game's screen buffers, not 30 s.
 - **The settings page** is redrawn: search, a live view of the frame rate, less to scroll on a phone.
 
@@ -44,8 +48,8 @@ If something goes wrong, `/data/ps5-fg-ng/status.txt` says what FGNG did (`code=
 
 ### Not yet known
 
-Everything above was checked on a PC against the programs of both game versions, shipped and translated. See the release
-page for what has run on a console.
+Everything above was checked on a PC: the upstream tests, and FGNG's own placing and writing code run against 12 eboots of
+both versions, shipped and translated. The release page says what has run on a console.
 On 01.003.001 the optional patches made for VI-Patch (vignette, lens flare, depth of field) do nothing yet.
 
 ### LSFG 4.0
@@ -72,7 +76,8 @@ Lossless Scaling: make the pack `lsfg4.ngp` from your own `Lossless.dll` 3.3.0.0
 - **Bản game đã sửa giới hạn FPS trong eboot**: trước bị coi là bản lạ. Giờ chế độ trên 30 FPS dùng luôn; chế độ 30 → 60
   trả giới hạn gốc cho lần chạy đó. Không sửa gì trên ổ đĩa.
 - **Máy không cho đọc mã game khi đang chạy**: vẫn nhận đúng phiên bản, không báo nhầm "không hỗ trợ".
-- **Văng game khi dùng chung với bản Việt hoá 01.003.001**: hai bên ghi trùng một vùng nhớ, đã dời.
+- **Xung đột với bản Việt hoá 01.003.001**: hai bên ghi trùng một vùng nhớ, đã dời.
+- **Chỉ ghi vào game khi đã biết chắc phiên bản**, và chỉ vào đúng lần mở game đã chuẩn bị.
 - **Máy vào game chậm**: chờ 90 giây thay vì 30.
 - **Trang cài đặt trên điện thoại/máy tính**: làm lại, có tìm kiếm và khung xem FPS trực tiếp.
 

@@ -119,15 +119,17 @@ struct ng_game {
         uint32_t at, bytes;
         uint8_t was[8], now[8];
     } unlock[4];
-    /* Two more places of the game's frame limiter, which NG leaves as shipped in every mode but which a repacked program
-     * (a backport with "60 FPS" or "unlock FPS" in its eboot) comes with changed: a load of the settings' frame rate into
-     * eax, which the repack made a constant. `was` is the game's shipped instruction. Only a place that holds such a
-     * constant (loader/undo.h ng_limit_constant) is written, back to `was`, in the launch stop (loader/inject.c). at = 0
-     * ends the list */
+    /* More places of the game's frame limiter, which NG leaves as shipped in every mode but which a repacked program (a
+     * backport with "60 FPS", "full refresh" or "unlock FPS" in its eboot) comes with changed: a load of the settings'
+     * frame rate into eax, and the flip rate (the interval - 1) into esi, each made a constant by the repack. With the
+     * flip rate forced to 0 and the game's own frame step back, each frame of a 60 Hz screen would move the game 1/30 s:
+     * it would run fast. `was` is the game's shipped code. Only a place that holds such a constant (loader/undo.h
+     * ng_limit_constant) is written, back to `was`, in the launch stop (loader/inject.c). at = 0 ends the list */
+#define NG_RELIMITS 6u
     struct ng_limiter {
         uint32_t at, bytes;
-        uint8_t was[8];
-    } relimit[4];
+        uint8_t was[16];
+    } relimit[NG_RELIMITS];
     /* the place of `unlock` that is data the game reads at each frame, whose own writes the other places take out:
      * written back to `was` while the game runs, it gives the game its own frame limit again (a 120 Hz mode on a
      * screen without 120 Hz, loader/inject.c). 0 = none */
