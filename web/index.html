@@ -3,164 +3,1472 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#160830">
+<meta name="theme-color" content="#141415">
 <title>FGNG Settings</title>
 <style>
-/* The colours are the sunset mark's own (tools/gen_sunset.py SKY and SEA): deep violet, magenta, hot pink, coral,
-   orange, gold; the line round its letters; the in-game mark's pink. */
+/* Design pass made with the unslop skill by Damir Sokolovsky (@heydamir), CC BY 4.0 */
 :root {
-  --night: #0c0518; --violet: #220a48; --plum: #68147a; --pink: #d62680; --coral: #ff6252; --orange: #ffa046;
-  --gold: #ffd66e; --sun: #fff3d6; --mark: #ff83b9; --ink: #f4ecff; --dim: #b9a8d6; --card: rgba(34, 10, 72, .62);
-  --line: rgba(255, 131, 185, .28); --sunset: linear-gradient(90deg, #d62680, #ff6252 45%, #ffa046 75%, #ffd66e);
+  --bg-deep: #0f0f10;
+  --bg: #141415;
+  --surface: #1a1a1c;
+  --raised: #232326;
+  --raised-hi: #2c2c30;
+  --line: rgba(237, 237, 237, .08);
+  --line-hi: rgba(237, 237, 237, .15);
+  --text: #ededed;
+  --text-2: #a6a6ac;
+  --text-3: #8e8e96;
+  --accent: #f26654;
+  --accent-ink: #111112;
+  --ok: #4cc38a;
+  --bad: #e5645c;
+  --note: #d69e6c;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: dark;
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { background: var(--night); }
+*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: var(--bg); }
 body {
-  margin: 0; min-height: 100vh; color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: linear-gradient(180deg, #220a48 0, #3a1060 22rem, #160830 46rem, #0c0518 70rem) no-repeat #0c0518;
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 14px/20px var(--sans);
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-font-smoothing: antialiased;
 }
-header { text-align: center; padding: 1.6rem 1rem .4rem; }
-#logo { width: min(100%, 26rem); height: auto; aspect-ratio: 564 / 180; display: block; margin: 0 auto; }
-#word { display: none; font: 900 4rem/1 system-ui, sans-serif; letter-spacing: .04em; background: var(--sunset);
-  -webkit-background-clip: text; background-clip: text; color: transparent; }
-.sub { margin: .5rem 0 0; color: var(--dim); font-size: .82rem; letter-spacing: .22em; text-transform: uppercase; }
-#bar { position: sticky; top: 0; z-index: 5; display: flex; gap: .5rem; align-items: center; justify-content: center; flex-wrap: wrap;
-  padding: .55rem 1rem; background: rgba(12, 5, 24, .86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); font-size: .86rem; }
-.pill { padding: .16rem .7rem; border-radius: 99px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
-.pill b { color: var(--ink); font-weight: 600; }
-.pill.ok { border-color: rgba(255, 214, 110, .55); color: var(--gold); }
-.pill.bad { border-color: var(--coral); color: var(--coral); }
-main { max-width: 46rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
-section { margin: 1.4rem 0 0; scroll-margin-top: 3.6rem; }
-h2 { margin: 0 0 .55rem .2rem; font-size: .8rem; letter-spacing: .2em; text-transform: uppercase; color: var(--mark); display: flex; align-items: center; gap: .7rem; }
-h2::after { content: ""; flex: 1; height: 2px; border-radius: 2px; background: var(--sunset); opacity: .55; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-.row { padding: .85rem 1rem; border-top: 1px solid rgba(255, 131, 185, .13); }
+button, input { font-family: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Hidden SVG symbol & gradient container (never display:none so gradient url(#vhg) resolves) */
+.svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Shell */
+.shell { min-height: 100vh; }
+.rail {
+  background: var(--bg-deep);
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px 16px 12px;
+}
+#logo {
+  width: min(100%, 168px);
+  height: auto;
+  aspect-ratio: 564 / 180;
+  display: block;
+}
+#word {
+  display: none;
+  font: 600 24px/1 var(--sans);
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-3);
+}
+.credit-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  max-width: 100%;
+}
+.psvh-mark {
+  display: block;
+  height: 28px;
+  width: auto;
+  aspect-ratio: 198.5 / 107;
+  flex: none;
+}
+.credit-text {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.credit-text strong {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.nav-head { display: none; }
+#nav {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 24px 8px 12px;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+#nav::-webkit-scrollbar { display: none; }
+#nav a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease);
+}
+.nav-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.nav-ic {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--text-3);
+  transition: color 150ms var(--ease);
+}
+#nav a[aria-current="true"] {
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+#nav a[aria-current="true"] .nav-ic { color: var(--text); }
+#nav a .nc {
+  font: 400 12px/16px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+#nav a[aria-current="true"] .nc { color: var(--text-2); }
+
+/* Top status and search bar */
+#bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: 12px 16px;
+  background: rgba(20, 20, 21, .92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.bar-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 1056px;
+}
+.status-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 20px;
+}
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.meta-item.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.meta-item .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-3);
+  flex: none;
+}
+.meta-item.ok { color: var(--text); }
+.meta-item.ok .dot { background: var(--ok); }
+.meta-item.bad { color: var(--bad); }
+.meta-item.bad .dot { background: var(--bad); }
+
+.search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-icon {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+#q {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 72px 0 36px;
+  border-radius: 8px;
+  border: 1px solid var(--line-hi);
+  background: var(--bg-deep);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+}
+#q::placeholder { color: var(--text-3); }
+#q:focus { border-color: var(--accent); outline: none; }
+#q:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.search-right {
+  position: absolute;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#q-count {
+  font: 400 12px/16px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+  padding-right: 4px;
+}
+.kbd {
+  display: none;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--line-hi);
+  background: var(--surface);
+  color: var(--text-3);
+  font: 400 12px/16px var(--mono);
+  margin-right: 8px;
+}
+#q-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+#q-clear[hidden] { display: none; }
+
+/* Main column */
+main {
+  padding: 16px 16px 48px;
+  max-width: 1120px;
+}
+
+/* Unlock gate */
+#gate {
+  display: none;
+  margin-bottom: 20px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line-hi);
+}
+.gate-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.gate-body { min-width: 0; flex: 1; }
+.gate-art-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+}
+#gate-art {
+  display: block;
+  width: min(100%, 204px);
+  height: auto;
+}
+.gate-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--text);
+}
+.gate-title::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bad);
+  flex: none;
+}
+#gate-text {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-2);
+}
+#gate-form {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+#gate-form[hidden] { display: none; }
+#gate-code {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line-hi);
+  background: var(--bg-deep);
+  color: var(--text);
+  font: 500 18px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.24em;
+  text-align: center;
+}
+#gate-code::placeholder { color: var(--text-3); }
+.btn-primary {
+  flex: none;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--text);
+  color: var(--accent-ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 150ms var(--ease), transform 150ms var(--ease);
+}
+.btn-primary:active { transform: scale(0.98); }
+
+/* Signature moment: live frame pacing coastal scene */
+#pacing {
+  margin: 0 0 24px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.pacing-stage {
+  position: relative;
+  height: 204px;
+  background: #140e1a;
+  overflow: hidden;
+}
+#pacing-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.scene-idle-veil {
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+}
+.scene-sun, .scene-shimmer {
+  transition: opacity 300ms var(--ease);
+}
+#pacing.is-idle .scene-idle-veil { opacity: 0.62; }
+#pacing.is-idle .scene-sun { opacity: 0.45; }
+#pacing.is-idle .scene-shimmer { opacity: 0.22; }
+#pacing.is-lost .scene-idle-veil { opacity: 0.78; }
+#pacing.is-lost .scene-sun { opacity: 0.24; }
+#pacing.is-lost .scene-shimmer { opacity: 0.1; }
+
+.car-real {
+  fill: #ece8e4;
+  stroke: #ece8e4;
+  stroke-width: 0.5;
+}
+.car-gen {
+  fill: rgba(242, 102, 84, 0.14);
+  stroke: #f26654;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.car-idle {
+  fill: rgba(236, 232, 228, 0.7);
+  stroke: rgba(236, 232, 228, 0.7);
+  stroke-width: 0.5;
+}
+.tick-real { fill: #d8d4d0; }
+.tick-gen { fill: #f26654; }
+
+@keyframes car-cruise {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--car-step, 136px)); }
+}
+#pacing.is-running #car-rail {
+  animation: car-cruise 7.2s linear infinite;
+  will-change: transform;
+}
+
+.pacing-overlay {
+  position: relative;
+  z-index: 2;
+  padding: 16px 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 340px;
+}
+.pacing-label {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-2);
+}
+.pacing-nums {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+#p-fps {
+  font: 500 22px/28px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+#p-fps[hidden] { display: none; }
+#p-fps .fps-in { color: var(--text-2); }
+#p-fps .fps-arrow { font-family: var(--sans); font-weight: 400; color: var(--text-3); margin: 0 6px; }
+#p-fps .fps-unit { font-size: 13px; color: var(--text-2); margin-left: 4px; }
+#p-mult {
+  font: 500 12px/16px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+#p-mult[hidden] { display: none; }
+#p-idle {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--text);
+}
+#p-idle[hidden] { display: none; }
+#p-idle.bad { color: var(--bad); }
+
+.pacing-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-3);
+}
+.cadence-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.cadence-legend[hidden] { display: none; }
+.leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+.leg-sw {
+  width: 14px;
+  height: 8px;
+  border-radius: 2px;
+  background: #ece8e4;
+}
+.leg-sw.gen {
+  background: rgba(242, 102, 84, 0.16);
+  border: 1.5px solid var(--accent);
+}
+#p-note {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+/* Empty search state */
+#search-empty {
+  margin-bottom: 24px;
+  padding: 32px 20px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+#search-empty[hidden] { display: none; }
+#search-empty-art {
+  width: 56px;
+  height: 56px;
+  display: block;
+}
+#search-empty p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid var(--line-hi);
+  background: var(--raised);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 150ms var(--ease);
+}
+.btn-quiet:active { transform: scale(0.98); }
+
+/* Sections & cards */
+section {
+  margin: 32px 0 0;
+  scroll-margin-top: 108px;
+}
+#list > section:first-child { margin-top: 0; }
+section[hidden], .row[hidden] { display: none; }
+.sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--text);
+}
+.sec-count {
+  font: 400 12px/16px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* Setting rows */
+.row {
+  padding: 16px;
+  border-top: 1px solid var(--line);
+  transition: background-color 150ms var(--ease), opacity 150ms var(--ease);
+}
 .row:first-child { border-top: 0; }
-.top { display: flex; align-items: center; gap: .8rem; min-height: 2.2rem; }
-.name { flex: 1; font-weight: 600; }
-.name small { display: block; font: 400 .72rem/1.2 ui-monospace, Consolas, monospace; color: rgba(185, 168, 214, .7); }
-.tag { font-size: .66rem; letter-spacing: .08em; text-transform: uppercase; padding: .1rem .45rem; border-radius: 6px; margin-left: .4rem;
-  border: 1px solid rgba(255, 160, 70, .5); color: var(--orange); vertical-align: middle; font-weight: 600; white-space: nowrap; }
-.tag.p { border-color: rgba(185, 168, 214, .45); color: var(--dim); }
-.desc { margin: .3rem 0 0; color: var(--dim); font-size: .86rem; }
-.desc.long { display: none; }
+.row.busy { opacity: 0.55; }
+.row-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.row-ctl { min-width: 0; }
+.row-body { min-width: 0; display: flex; flex-direction: column; }
+.name-wrap {
+  min-width: 0;
+  flex: 1;
+}
+.name {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-3);
+}
+.key {
+  font-family: var(--mono);
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.flag {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--note);
+  white-space: nowrap;
+}
+.flag::before {
+  content: "\00a0\00b7\00a0";
+  color: var(--text-3);
+}
+.flag.pre { color: var(--text-2); }
+.flag[hidden] { display: none; }
+
+.desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.desc.long {
+  display: none;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--text-3);
+}
 .row.open .desc.long { display: block; }
-.more { background: none; border: 0; color: var(--mark); font: inherit; font-size: .8rem; padding: .2rem 0 0; cursor: pointer; }
-/* a toggle */
-.sw { position: relative; flex: none; width: 3.3rem; height: 1.9rem; border-radius: 99px; border: 1px solid var(--line); background: rgba(12, 5, 24, .7); cursor: pointer; padding: 0; }
-.sw::after { content: ""; position: absolute; top: .19rem; left: .2rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--dim); transition: left .15s, background .15s; }
-.sw[aria-checked="true"] { background: var(--sunset); border-color: transparent; }
-.sw[aria-checked="true"]::after { left: 1.62rem; background: var(--sun); }
-/* named values */
-.opts { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
-.opts button { font: inherit; font-size: .88rem; color: var(--ink); background: rgba(12, 5, 24, .55); border: 1px solid var(--line); border-radius: 10px; padding: .45rem .8rem; cursor: pointer; min-height: 2.4rem; }
-.opts button[aria-pressed="true"] { background: var(--sunset); border-color: transparent; color: #230a2e; font-weight: 700; }
-/* a number */
-.num { display: flex; align-items: center; gap: .6rem; margin-top: .6rem; }
-.num input[type=range] { flex: 1; accent-color: var(--coral); height: 2rem; min-width: 0; }
-.num input[type=number] { width: 5.6rem; font: inherit; color: var(--ink); background: rgba(12, 5, 24, .6); border: 1px solid var(--line); border-radius: 10px; padding: .4rem .5rem; text-align: right; }
-.num button { font: inherit; font-weight: 700; width: 2.4rem; height: 2.4rem; border-radius: 10px; border: 1px solid var(--line); background: rgba(12, 5, 24, .55); color: var(--ink); cursor: pointer; }
-button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.row.busy { opacity: .6; }
-details > summary { list-style: none; cursor: pointer; }
+.more {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: 0 0 -10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  transition: color 150ms var(--ease);
+}
+.more svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 180ms var(--ease);
+}
+.row.open .more svg { transform: rotate(180deg); }
+
+/* Switch control (44px touch target, 48x28 visual track) */
+.sw {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.sw::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 2px;
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--raised);
+  border: 1px solid var(--line-hi);
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+}
+.sw::after {
+  content: "";
+  position: absolute;
+  top: 11px;
+  left: 5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--text-2);
+  transform: translateX(0);
+  transition: transform 150ms var(--ease), background-color 150ms var(--ease);
+}
+.sw[aria-checked="true"]::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.sw[aria-checked="true"]::after {
+  transform: translateX(20px);
+  background: #ffffff;
+}
+.sw:active::after { opacity: 0.9; }
+
+/* Option group (even mobile grid, zero orphan buttons) */
+.opts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.opts[data-n="3"]:not(.opts-long) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.opts[data-n="3"].opts-long {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.opts[data-n="3"].opts-long .opt-wide {
+  grid-column: 1 / -1;
+}
+.opts[data-n="5"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.opts[data-n="5"] button:nth-child(-n+3) {
+  grid-column: span 2;
+}
+.opts[data-n="5"] button:nth-child(n+4) {
+  grid-column: span 3;
+}
+.opts button {
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-hi);
+  background: var(--raised);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 150ms var(--ease);
+}
+.opts button:active { transform: scale(0.98); }
+.opts button[aria-pressed="true"] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+
+/* Numeric & range controls */
+.num {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.num input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.num input[type="number"] {
+  width: 88px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line-hi);
+  background: var(--bg-deep);
+  color: var(--text);
+  font: 400 14px/20px var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.num button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--line-hi);
+  background: var(--raised);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 150ms var(--ease);
+}
+.num button:active { transform: scale(0.98); }
+
+/* Advanced disclosure */
+details > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+}
 details > summary::-webkit-details-marker { display: none; }
-details > summary h2::before { content: "+"; color: var(--gold); font-weight: 700; }
-details[open] > summary h2::before { content: "\2212"; }
-#gate { margin: 1rem 0 0; padding: 1rem; border-radius: 16px; border: 1px solid var(--coral); background: rgba(255, 98, 82, .1); display: none; }
-#gate p { margin: 0 0 .7rem; }
-#gate form { display: flex; gap: .5rem; }
-#gate input { flex: 1; min-width: 0; font: 600 1.3rem/1 ui-monospace, Consolas, monospace; letter-spacing: .3em; text-align: center; color: var(--ink); background: rgba(12, 5, 24, .7); border: 1px solid var(--line); border-radius: 10px; padding: .6rem; }
-#gate button, .act { font: inherit; font-weight: 700; color: #230a2e; background: var(--sunset); border: 0; border-radius: 10px; padding: .6rem 1.1rem; cursor: pointer; }
-.acts { display: flex; flex-wrap: wrap; gap: .6rem; padding: .9rem 1rem; }
-.act.ghost { background: none; color: var(--ink); border: 1px solid var(--line); font-weight: 600; text-decoration: none; }
-#toast { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); max-width: calc(100% - 2rem); padding: .6rem 1rem; border-radius: 12px;
-  background: #160830; border: 1px solid var(--line); color: var(--ink); font-size: .9rem; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9; }
-#toast.on { opacity: 1; }
-#toast.bad { border-color: var(--coral); color: var(--coral); }
-footer { text-align: center; color: rgba(185, 168, 214, .6); font-size: .76rem; padding: 0 1rem 2rem; }
-#nav { display: none; }
-/* a mouse: rows, buttons and links answer the pointer */
+details[open] > summary {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-color: var(--line);
+}
+details[open] > .card {
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.adv-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.adv-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-3);
+}
+.adv-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-3);
+}
+.adv-chev {
+  width: 16px;
+  height: 16px;
+  transition: transform 180ms var(--ease);
+}
+details[open] .adv-chev { transform: rotate(180deg); }
+
+/* Console files */
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px;
+}
+.act {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid var(--line-hi);
+  background: var(--raised);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 150ms var(--ease);
+}
+.act:active { transform: scale(0.98); }
+.act svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+  flex: none;
+}
+.files-note {
+  margin: 0;
+  padding: 0 16px 16px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-2);
+}
+
+/* Footer & Toast */
+#foot {
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-3);
+}
+.foot-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.psvh-foot {
+  display: block;
+  height: 20px;
+  width: auto;
+  aspect-ratio: 198.5 / 107;
+  flex: none;
+  margin-top: 2px;
+}
+.foot-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.foot-lines p { margin: 0; }
+.foot-credits { color: var(--text-2); }
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translate(-50%, 8px);
+  max-width: calc(100% - 32px);
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--raised);
+  border: 1px solid var(--line-hi);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease), transform 180ms var(--ease);
+  z-index: 20;
+}
+#toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#toast.bad {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+/* Pointer hover states */
 @media (hover: hover) {
-  .row:hover { background: rgba(255, 131, 185, .06); }
-  .sw:hover, .opts button:hover, .num button:hover, .act.ghost:hover { border-color: var(--mark); }
-  .opts button:hover:not([aria-pressed="true"]), .num button:hover, .act.ghost:hover { background: rgba(104, 20, 122, .55); }
-  .act:not(.ghost):hover, #gate button:hover { filter: brightness(1.1); }
-  .more:hover, #nav a:hover { color: var(--gold); }
-  details > summary:hover h2 { color: var(--gold); }
+  .row:hover { background: rgba(255, 255, 255, .02); }
+  #nav a:hover:not([aria-current="true"]) { background: rgba(255, 255, 255, .04); color: var(--text); }
+  #nav a:hover:not([aria-current="true"]) .nav-ic { color: var(--text-2); }
+  .opts button:hover:not([aria-pressed="true"]),
+  .num button:hover,
+  .act:hover,
+  .btn-quiet:hover { background: var(--raised-hi); border-color: rgba(237, 237, 237, .22); color: var(--text); }
+  .btn-primary:hover { opacity: 0.92; }
+  .more:hover { color: var(--text); }
+  details > summary:hover { background: var(--raised); border-color: var(--line-hi); }
+  #q-clear:hover { color: var(--text); }
 }
-/* a PC's window: a column of the sections at the left, the sections as cards in two columns, every text shown */
-@media (min-width: 900px) {
-  header { display: flex; align-items: center; gap: 1.5rem; max-width: 92rem; margin: 0 auto; padding: 1.2rem 2rem .7rem; text-align: left; }
-  #logo { width: 15rem; margin: 0; }
-  #word { font-size: 3rem; }
-  .sub { margin: 0; }
-  #bar { justify-content: flex-start; padding: .55rem max(2rem, calc((100% - 88rem) / 2)); }
-  .wrap { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 2rem; max-width: 92rem; margin: 0 auto; padding: 0 2rem; }
-  #nav { display: block; position: sticky; top: 2.9rem; align-self: start; max-height: calc(100vh - 2.9rem); overflow-y: auto; padding: 1.3rem 0 2rem; }
-  #nav a { display: block; padding: .42rem .8rem; border-left: 2px solid rgba(255, 131, 185, .18); color: var(--dim); text-decoration: none; font-size: .9rem; }
+
+@media (min-width: 680px) {
+  .gate-grid {
+    flex-direction: row;
+    align-items: center;
+    gap: 24px;
+  }
+  .gate-art-wrap {
+    flex: none;
+    padding: 12px 16px;
+  }
+  .pacing-stage { height: 188px; }
+  .pacing-overlay { padding: 20px 24px 0; }
+  .pacing-foot { padding: 10px 24px; }
+}
+
+/* Desktop app shell */
+@media (min-width: 960px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 256px minmax(0, 1fr);
+    align-items: start;
+  }
+  .rail {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    border-bottom: 0;
+    border-right: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .brand {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--line);
+    gap: 8px;
+  }
+  #logo { width: 176px; }
+  .psvh-mark { height: 30px; }
+  .nav-head {
+    display: block;
+    padding: 20px 20px 8px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-3);
+  }
+  #nav {
+    flex: 1;
+    flex-direction: column;
+    overflow-x: visible;
+    overflow-y: auto;
+    padding: 0 12px 24px;
+    gap: 2px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  #nav a {
+    justify-content: space-between;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 14px;
+    position: relative;
+  }
   #nav a:focus-visible { outline-offset: -2px; }
-  #nav a[aria-current="true"] { border-left-color: var(--coral); color: var(--ink); background: rgba(34, 10, 72, .5); font-weight: 600; }
-  main { max-width: none; margin: 0; padding: 1rem 0 4rem; }
-  #list { columns: 2 25rem; column-gap: 1.5rem; }
-  #list > section { break-inside: avoid; margin: 0 0 1.5rem; }
-  #list > section.all { column-span: all; }
-  #list > section.all .card { columns: 2 25rem; column-gap: 0; }
-  #list > section.all .row { break-inside: avoid; }
-  .row { padding: .9rem 1.1rem; }
-  .desc.long { display: block; font-size: .8rem; color: rgba(185, 168, 214, .78); }
-  .more { display: none; }
-  .num input[type=range] { height: 1.6rem; }
-  .num input[type=number] { width: 6.5rem; }
+  #nav a[aria-current="true"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+
+  #bar {
+    padding: 10px 32px;
+  }
+  .bar-inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 36px;
+    gap: 24px;
+  }
+  .status-row { gap: 16px; }
+  .search-wrap { width: 300px; flex: none; }
+  #q { min-height: 36px; padding: 0 64px 0 36px; }
+  #q-clear { min-width: 32px; min-height: 32px; }
+  .kbd { display: inline-block; }
+
+  main {
+    padding: 24px 32px 64px;
+    max-width: 1120px;
+  }
+  section { scroll-margin-top: 76px; }
+
+  #gate { padding: 20px 24px; }
+  #gate-code, .btn-primary, .btn-quiet, .act { min-height: 36px; }
+  #gate-code { max-width: 240px; }
+
+  .row { padding: 16px 20px; }
+  .row-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 24px;
+    row-gap: 6px;
+    align-items: start;
+  }
+  .row-head { grid-column: 1; grid-row: 1; }
+  .row-body { grid-column: 1; grid-row: 2; }
+  .row-ctl {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    max-width: 560px;
+  }
+  .row.is-sw .row-head { grid-column: 1 / 3; }
+  .opts,
+  .opts[data-n="3"]:not(.opts-long),
+  .opts[data-n="3"].opts-long,
+  .opts[data-n="5"] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .opts button { min-height: 36px; padding: 0 12px; line-height: 20px; }
+  .num { width: 312px; }
+  .num input[type="range"] { height: 32px; }
+  .num input[type="number"] { min-height: 36px; width: 84px; }
+  .num button { width: 36px; height: 36px; }
+  .sw { height: 36px; }
+  .sw::before { top: 4px; }
+  .sw::after { top: 7px; }
+  .more { min-height: 28px; margin: 4px 0 -4px; }
+
+  details > summary { padding: 12px 20px; }
+  .acts { padding: 20px 20px 12px; }
+  .files-note { padding: 0 20px 20px; }
 }
+
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  html { scroll-behavior: auto; }
+}
 </style>
 </head>
 <body>
-<header>
-  <canvas id="logo" width="564" height="180" role="img" aria-label="FGNG"></canvas>
-  <div id="word" aria-hidden="true">FGNG</div>
-  <p class="sub">FrameGen NextGeneration &middot; Settings</p>
-</header>
-<div id="bar">
-  <span class="pill" id="p-ver">&hellip;</span>
-  <span class="pill" id="p-game">&hellip;</span>
-  <span class="pill" id="p-fps" hidden></span>
-  <span class="pill" id="p-auth">&hellip;</span>
-</div>
-<div class="wrap">
-<nav id="nav" aria-label="Sections"></nav>
-<main>
-  <div id="gate">
-    <p id="gate-text">To change settings, enter the 6-digit key. It is shown on the TV under the QR code (FGNG Settings &rarr; Phone Settings), and in web.txt in NG's folder on the console.</p>
-    <form id="gate-form"><input id="gate-code" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-label="The page's key"><button>Unlock</button></form>
-  </div>
-  <div id="list"></div>
-  <section id="s-files">
-    <h2>Console files</h2>
-    <div class="card">
-      <div class="acts">
-        <a class="act ghost" id="a-status" href="#" target="_blank" rel="noopener">Open status.txt</a>
-        <a class="act ghost" id="a-report" href="#">Download report.zip</a>
-        <a class="act ghost" id="a-report-prev" href="#">Download report-prev.zip</a>
+<svg class="svg-defs" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="vhg" gradientUnits="userSpaceOnUse" x1="0" y1="4.4" x2="0" y2="108.5"><stop offset="0.000" stop-color="#ffc16a"/><stop offset="0.125" stop-color="#ffa47e"/><stop offset="0.250" stop-color="#ff8694"/><stop offset="0.375" stop-color="#ff68a9"/><stop offset="0.500" stop-color="#ea60bd"/><stop offset="0.625" stop-color="#d559d2"/><stop offset="0.750" stop-color="#ba54e2"/><stop offset="0.875" stop-color="#8f54e5"/><stop offset="1.000" stop-color="#6354e7"/></linearGradient>
+    <symbol id="sym-psvh" viewBox="3 3 198.5 107"><path fill="url(#vhg)" d="M139.1 78.9L138.3 77.7L137.1 76.5L135.9 75.6L132.9 74L126.8 71.8L123.3 70.8L118.5 69.8L114.4 69.2L109.5 68.8L102.3 68.8L97.8 69.2L88.8 70.8L84.2 72L81.2 73L81.1 86.2L104.6 77.9L108.6 76.9L111.4 76.6L114.5 76.6L116.9 76.9L119.1 77.7L120 78.6L120.1 79.3L119.8 79.9L118.6 81L116.4 82L81.3 94.4L81.1 94.6L81.1 107.1L81.2 107.2L115.2 94.9L128.9 90.1L131.3 89.1L133.3 88.1L136.2 86.3L138.5 84.1L139.1 83.2L139.6 81.5L139.5 80ZM50.4 63.3L48.6 63.8L16.6 75.2L10.3 78L7 80L6 80.8L4.9 82.1L4.4 83.1L4.1 84.4L4.2 85.8L4.6 86.9L5.6 88.4L6.7 89.5L9.8 91.5L12.2 92.5L16 93.7L20.4 94.9L24.2 95.7L28.2 96.3L32.5 96.7L38.2 96.8L45.6 96.3L50.4 95.5L50.4 84.2L49.5 84.4L38.7 88.4L34.9 89.2L32.8 89.4L29.8 89.4L28 89.2L26.7 88.9L25.2 88.3L24.4 87.6L24.2 87.2L24.2 86.6L24.5 86L25.2 85.3L27 84.3L50.3 76ZM54.9 4.2L54.8 101.7L76.7 108.7L76.8 25.9L77.1 24.1L77.5 23.1L78 22.3L79.3 21.3L80.5 21.1L82 21.5L83.3 22.3L84.1 23.1L84.8 24.2L85.4 26L85.7 28.9L85.7 62.4L88.6 63.7L91.4 64.5L93.8 64.9L97 64.9L98.4 64.7L99.9 64.3L102.2 63.3L104.4 61.7L106.3 59.6L107.5 57.7L108.5 55.5L109.3 53L109.9 49.9L110.2 46.1L110.1 40.6L109.3 34.6L108.5 31.6L107.5 29L105.9 26L103.5 22.9L100.6 20.2L98.1 18.4L95.4 16.8L92.6 15.4L88.3 13.6L77.5 10L64 6.2Z"/><path fill="#db261e" d="M148.2 74.8L148.3 104.3L196.7 104.2L196.7 74.7Z"/><path fill="#ffff01" d="M181.4 86.8L174.8 86.8L172.5 80.8L170.2 86.8L163.5 86.9L168.9 90.5L166.9 96.4L172.4 92.9L178.0 96.4L176.0 90.5Z"/><path fill="#ffffff" d="M161.8 22.6L161.4 23L161.1 23.8L161.1 66L161.4 66.9L162.3 67.5L162.9 67.6L173.4 67.6L174.5 67.3L175.1 66.6L175.3 65.9L175.3 51.4L185.7 51.3L185.9 51.5L185.9 65.9L186.4 67.1L187.1 67.5L187.7 67.6L198.2 67.6L198.9 67.5L199.6 67.1L200.1 66.1L200.1 23.8L199.7 22.9L198.9 22.4L198.4 22.3L187.6 22.3L186.7 22.6L186.2 23.1L185.9 24L185.9 38.1L175.4 38.2L175.3 24L175 23.1L174.5 22.6L173.5 22.3L162.8 22.3Z"/><path fill="#ffffff" d="M114.9 22.6L114.4 23.1L114.1 24.2L114.2 44.1L114.8 46.7L122.7 66.4L123.7 67.3L125 67.6L142.3 67.6L144 67.1L144.5 66.6L145.1 65.5L151.9 48.5L152.9 45.4L153.2 43.3L153.2 23.8L152.9 23L152.5 22.6L151.5 22.3L140.6 22.3L139.7 22.6L139.2 23.1L138.9 24L138.8 43.2L135.2 53.9L134.7 54.4L133 54.4L132.5 54L128.9 43.4L128.8 24.2L128.5 23.2L127.9 22.6L126.9 22.3L115.9 22.3Z"/></symbol>
+
+    <!-- Reusable coastal silhouette & coupe -->
+    <symbol id="sym-palm" viewBox="0 0 80 120">
+      <path d="M38 120Q42 82 35 42L39 41Q47 82 44 120Z"/>
+      <path d="M36 42Q22 28 7 34Q21 34 35 44Z"/>
+      <path d="M36 42Q17 38 3 51Q18 45 35 45Z"/>
+      <path d="M36 43Q22 49 12 65Q24 54 36 46Z"/>
+      <path d="M36 42Q30 22 19 14Q30 25 37 41Z"/>
+      <path d="M37 42Q50 23 65 20Q51 28 38 43Z"/>
+      <path d="M37 42Q56 34 75 44Q56 40 38 45Z"/>
+      <path d="M37 44Q54 46 68 61Q53 51 38 46Z"/>
+    </symbol>
+    <symbol id="sym-car" viewBox="0 0 72 24">
+      <path fill-rule="evenodd" d="M4 17.5L3 13.5L6.5 10.5L17 9.5L26.5 4.2L43.5 4.2L54 9.5L67 11.2L69.5 14.5L68.5 17.8L61.2 17.8A5.2 5.2 0 0 0 51.4 17.8L22.2 17.8A5.2 5.2 0 0 0 12.4 17.8L4.5 17.8ZM22 9.4L28.2 5.8L42.2 5.8L50.4 9.4Z"/>
+      <circle cx="17.3" cy="18" r="3.6"/>
+      <circle cx="56.3" cy="18" r="3.6"/>
+    </symbol>
+
+    <!-- Section nav icons: 18px, 1.5 stroke, currentColor -->
+    <symbol id="ic-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="6" height="14" rx="1.5"/><rect x="15.5" y="5" width="6" height="14" rx="1.5"/><path d="M12 4.5v2.5M12 10.5v3M12 17v2.5"/></symbol>
+    <symbol id="ic-tuning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h3M11 6h9M4 12h9M17 12h3M4 18h5M13 18h7"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></symbol>
+    <symbol id="ic-upscaling" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="12.5" width="8" height="8" rx="1.5"/><path d="M3.5 9V5.5a2 2 0 0 1 2-2H9M15 20.5h3.5a2 2 0 0 0 2-2V15M14.5 4H20v5.5M13.5 10.5 20 4"/></symbol>
+    <symbol id="ic-overlay" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 17v3.5"/><rect x="13" y="7.5" width="5" height="3.5" rx="0.75"/></symbol>
+    <symbol id="ic-start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.5 16 12l-6 3.5V8.5Z"/></symbol>
+    <symbol id="ic-taa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M7.5 16.5 16.5 7.5M7.5 11.5h2v-2h2v-2"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="ic-patches" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m14.8 4.2 5 5a3.2 3.2 0 0 1 0 4.5l-6.1 6.1a3.2 3.2 0 0 1-4.5 0l-5-5a3.2 3.2 0 0 1 0-4.5l6.1-6.1a3.2 3.2 0 0 1 4.5 0Z"/><path d="m8.2 10.8 5 5M10.8 8.2l5 5"/></symbol>
+    <symbol id="ic-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12.5" height="12.5" rx="2"/><path d="M16 8V5.5a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2H8M14.25 11.5v5.5M11.5 14.25h5.5"/></symbol>
+    <symbol id="ic-tools" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.5 5.5 0 0 1-7.4 7.4L7 20a2.1 2.1 0 0 1-3-3l6.4-6.4a5.5 5.5 0 0 1 7.4-7.4l-3.1 3.1Z"/></symbol>
+    <symbol id="ic-advanced" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="m7.5 10 3 2.5-3 2.5M12.5 15h4"/></symbol>
+    <symbol id="ic-files" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2H9l2 2h7.5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z"/></symbol>
+    <symbol id="ic-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+  </defs>
+</svg>
+
+<div class="shell">
+  <aside class="rail">
+    <header class="brand">
+      <canvas id="logo" width="564" height="180" role="img" aria-label="FGNG"></canvas>
+      <div id="word" aria-hidden="true">FGNG</div>
+      <p class="sub">FrameGen NextGeneration</p>
+      <div class="credit-row">
+        <svg class="psvh-mark" viewBox="3 3 198.5 107" role="img" aria-label="PSVIETHOA"><use href="#sym-psvh"/></svg>
+        <span class="credit-text">Fixed by <strong>PSVIETHOA</strong></span>
       </div>
-      <p class="desc" style="padding: 0 1rem .9rem; margin: 0">The report is what a tester sends back with a problem (no personal data). While Tools &rarr; Write Report is On, NG writes a new one after each game; turn it Off and On for one now. report-prev.zip is the one before: the report of a game with a problem stays there through the good games after it.</p>
+    </header>
+    <div class="nav-head">Sections</div>
+    <nav id="nav" aria-label="Sections"></nav>
+  </aside>
+
+  <div class="workspace">
+    <div id="bar">
+      <div class="bar-inner">
+        <div class="status-row">
+          <span class="meta-item" id="p-game"><span class="dot" aria-hidden="true"></span><span>&hellip;</span></span>
+          <span class="meta-item mono" id="p-ver">&hellip;</span>
+          <span class="meta-item" id="p-auth"><span class="dot" aria-hidden="true"></span><span>&hellip;</span></span>
+        </div>
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="q" type="search" placeholder="Search settings" autocomplete="off" spellcheck="false" aria-label="Search settings">
+          <div class="search-right">
+            <span id="q-count" hidden></span>
+            <kbd class="kbd" id="q-kbd" aria-hidden="true">/</kbd>
+            <button id="q-clear" type="button" hidden aria-label="Clear search">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
-  </section>
-</main>
+
+    <main>
+      <div id="gate">
+        <div class="gate-grid">
+          <div class="gate-body">
+            <p class="gate-title">Unlock settings</p>
+            <p id="gate-text">To change settings, enter the 6-digit key. It is shown on the TV under the QR code (FGNG Settings &rarr; Phone Settings), and in web.txt in NG's folder on the console.</p>
+            <form id="gate-form">
+              <input id="gate-code" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-label="The page's key">
+              <button class="btn-primary" type="submit">Unlock</button>
+            </form>
+          </div>
+          <div class="gate-art-wrap">
+            <svg id="gate-art" viewBox="0 0 212 108" role="img" aria-labelledby="gate-art-title">
+              <title id="gate-art-title">TV showing a QR code with the 6-digit key directly below it, and a phone entering that key</title>
+              <!-- TV bezel & stand -->
+              <rect x="8" y="10" width="114" height="72" rx="6" fill="#141416" stroke="rgba(237,237,237,0.22)" stroke-width="1.5"/>
+              <path d="M56 82v10M42 92h46" fill="none" stroke="rgba(237,237,237,0.22)" stroke-width="1.5" stroke-linecap="round"/>
+              <!-- Menu lines on left of TV -->
+              <path d="M17 24h20M17 31h16M17 38h18M17 45h14" fill="none" stroke="rgba(237,237,237,0.2)" stroke-width="2" stroke-linecap="round"/>
+              <!-- QR card on TV -->
+              <rect x="52" y="17" width="38" height="38" rx="3" fill="#232328" stroke="rgba(237,237,237,0.16)" stroke-width="1"/>
+              <g fill="#ededed">
+                <path d="M56 21h9v9h-9zm2 2v5h5v-5zm1.5 1.5h2v2h-2z"/>
+                <path d="M77 21h9v9h-9zm2 2v5h5v-5zm1.5 1.5h2v2h-2z"/>
+                <path d="M56 42h9v9h-9zm2 2v5h5v-5zm1.5 1.5h2v2h-2z"/>
+                <rect x="68" y="22" width="3" height="3"/><rect x="72" y="26" width="3" height="3"/>
+                <rect x="68" y="32" width="4" height="4"/><rect x="58" y="34" width="4" height="3"/>
+                <rect x="75" y="34" width="4" height="3"/><rect x="81" y="34" width="4" height="4"/>
+                <rect x="68" y="42" width="3" height="4"/><rect x="74" y="41" width="4" height="3"/>
+                <rect x="80" y="43" width="5" height="3"/><rect x="73" y="47" width="4" height="4"/>
+                <rect x="81" y="48" width="4" height="3"/>
+              </g>
+              <!-- Highlighted 6-digit key under QR on TV -->
+              <rect x="44" y="60" width="54" height="14" rx="3" fill="rgba(242,102,84,0.14)" stroke="#f26654" stroke-width="1.2"/>
+              <g fill="#f26654">
+                <circle cx="51" cy="67" r="1.8"/><circle cx="59" cy="67" r="1.8"/><circle cx="67" cy="67" r="1.8"/>
+                <circle cx="75" cy="67" r="1.8"/><circle cx="83" cy="67" r="1.8"/><circle cx="91" cy="67" r="1.8"/>
+              </g>
+              <!-- Connector from TV key to phone -->
+              <path d="M126 67h20m-4-3.5 4 3.5-4 3.5" fill="none" stroke="#f26654" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+              <!-- Phone -->
+              <rect x="154" y="16" width="48" height="78" rx="8" fill="#141416" stroke="rgba(237,237,237,0.26)" stroke-width="1.5"/>
+              <line x1="172" y1="22" x2="184" y2="22" stroke="rgba(237,237,237,0.22)" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M163 34h18M163 40h28" fill="none" stroke="rgba(237,237,237,0.2)" stroke-width="2" stroke-linecap="round"/>
+              <!-- 6-digit key input on phone -->
+              <rect x="160" y="54" width="36" height="13" rx="3" fill="rgba(242,102,84,0.14)" stroke="#f26654" stroke-width="1.2"/>
+              <g fill="#f26654">
+                <circle cx="165.5" cy="60.5" r="1.4"/><circle cx="170.5" cy="60.5" r="1.4"/><circle cx="175.5" cy="60.5" r="1.4"/>
+                <circle cx="180.5" cy="60.5" r="1.4"/><circle cx="185.5" cy="60.5" r="1.4"/><circle cx="190.5" cy="60.5" r="1.4"/>
+              </g>
+              <!-- Unlock button on phone -->
+              <rect x="160" y="72" width="36" height="10" rx="2.5" fill="#ededed" opacity="0.86"/>
+              <line x1="171" y1="88" x2="185" y2="88" stroke="rgba(237,237,237,0.24)" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div id="pacing" class="is-idle" role="region" aria-label="Live frame pacing">
+        <div class="pacing-stage">
+          <svg id="pacing-svg" viewBox="0 0 960 200" preserveAspectRatio="xMidYMax slice" role="img" aria-labelledby="pacing-svg-title">
+            <title id="pacing-svg-title">Coastal sunset road illustrating solid game frames and coral-outlined generated frames between them</title>
+            <defs>
+              <linearGradient id="pg-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#130c1a"/>
+                <stop offset="30%" stop-color="#251133"/>
+                <stop offset="58%" stop-color="#68224e"/>
+                <stop offset="82%" stop-color="#c4445b"/>
+                <stop offset="100%" stop-color="#f27a57"/>
+              </linearGradient>
+              <linearGradient id="pg-sun" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffe19e"/>
+                <stop offset="55%" stop-color="#f89660"/>
+                <stop offset="100%" stop-color="#e5515c"/>
+              </linearGradient>
+              <linearGradient id="pg-sea" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#42183f"/>
+                <stop offset="100%" stop-color="#170d20"/>
+              </linearGradient>
+              <linearGradient id="pg-left-calm" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#141119" stop-opacity="0.92"/>
+                <stop offset="26%" stop-color="#141119" stop-opacity="0.72"/>
+                <stop offset="44%" stop-color="#141119" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="pg-top-calm" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#141119" stop-opacity="0.82"/>
+                <stop offset="46%" stop-color="#141119" stop-opacity="0.32"/>
+                <stop offset="68%" stop-color="#141119" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="pg-rail-fade" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#000"/>
+                <stop offset="30%" stop-color="#000"/>
+                <stop offset="34%" stop-color="#fff"/>
+                <stop offset="94%" stop-color="#fff"/>
+                <stop offset="99%" stop-color="#000"/>
+                <stop offset="100%" stop-color="#000"/>
+              </linearGradient>
+              <mask id="pg-car-mask">
+                <rect x="0" y="140" width="960" height="60" fill="url(#pg-rail-fade)"/>
+              </mask>
+              <clipPath id="pg-sun-clip">
+                <rect x="520" y="64" width="120" height="44"/>
+                <rect x="520" y="110.5" width="120" height="3.5"/>
+                <rect x="520" y="116" width="120" height="3"/>
+                <rect x="520" y="121" width="120" height="3"/>
+              </clipPath>
+            </defs>
+
+            <!-- Sky & quiet-state dusk veil -->
+            <rect width="960" height="125" fill="url(#pg-sky)"/>
+            <rect class="scene-idle-veil" width="960" height="125" fill="#131218"/>
+
+            <!-- Banded sunset sun -->
+            <circle class="scene-sun" cx="580" cy="116" r="40" fill="url(#pg-sun)" clip-path="url(#pg-sun-clip)"/>
+
+            <!-- Distant coast headland -->
+            <path d="M0 124h260l28-5 44 2 32 3h330l42-6 48 2 52-4 38 4 86 4v2H0Z" fill="#1b0e25"/>
+
+            <!-- Ocean & crisp reflection bars -->
+            <rect y="124" width="960" height="24" fill="url(#pg-sea)"/>
+            <g class="scene-shimmer" fill="#f58862">
+              <rect x="544" y="127" width="72" height="2" rx="1" opacity="0.62"/>
+              <rect x="554" y="131.5" width="52" height="1.8" rx="0.9" opacity="0.46"/>
+              <rect x="562" y="136" width="36" height="1.6" rx="0.8" opacity="0.34"/>
+              <rect x="569" y="140.5" width="22" height="1.4" rx="0.7" opacity="0.24"/>
+            </g>
+
+            <!-- Palm silhouettes -->
+            <g fill="#120919">
+              <use href="#sym-palm" x="286" y="48" width="74" height="102"/>
+              <use href="#sym-palm" x="608" y="34" width="84" height="116"/>
+              <use href="#sym-palm" x="768" y="54" width="68" height="96" transform="translate(1604 0) scale(-1 1)"/>
+              <use href="#sym-palm" x="858" y="40" width="80" height="110"/>
+            </g>
+
+            <!-- Calm sky scrims for text contrast -->
+            <rect width="960" height="124" fill="url(#pg-left-calm)"/>
+            <rect width="960" height="110" fill="url(#pg-top-calm)"/>
+
+            <!-- Seawall & coastal highway -->
+            <rect y="146" width="960" height="5" fill="#251d2a"/>
+            <rect y="146" width="960" height="1" fill="rgba(242,122,87,0.22)"/>
+            <rect y="151" width="960" height="49" fill="#16151a"/>
+            <line x1="0" y1="184" x2="960" y2="184" stroke="rgba(237,237,237,0.12)" stroke-width="1.5" stroke-dasharray="16 14"/>
+
+            <!-- Car pacing sequence (populated by JS from real fps ratio or quiet state) -->
+            <g id="pacing-cars" mask="url(#pg-car-mask)">
+              <g id="car-rail"></g>
+            </g>
+          </svg>
+
+          <div class="pacing-overlay">
+            <span class="pacing-label">Live frame pacing</span>
+            <div class="pacing-nums">
+              <span id="p-fps" hidden></span>
+              <span id="p-mult" hidden></span>
+              <span id="p-idle">Connecting&hellip;</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pacing-foot">
+          <div class="cadence-legend" id="cadence-legend" hidden>
+            <span class="leg-item"><span class="leg-sw" aria-hidden="true"></span>Game frame</span>
+            <span class="leg-item"><span class="leg-sw gen" aria-hidden="true"></span>Generated</span>
+          </div>
+          <span id="p-note">Waiting for console status</span>
+        </div>
+      </div>
+
+      <div id="search-empty" hidden>
+        <svg id="search-empty-art" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect x="8" y="16" width="12" height="6" rx="3" stroke="rgba(237,237,237,0.2)" stroke-width="1.5"/>
+          <path d="M26 19h22" stroke="rgba(237,237,237,0.16)" stroke-width="1.5" stroke-linecap="round"/>
+          <rect x="8" y="29" width="12" height="6" rx="3" stroke="rgba(237,237,237,0.2)" stroke-width="1.5"/>
+          <path d="M26 32h14" stroke="rgba(237,237,237,0.16)" stroke-width="1.5" stroke-linecap="round"/>
+          <rect x="8" y="42" width="12" height="6" rx="3" stroke="rgba(237,237,237,0.2)" stroke-width="1.5"/>
+          <path d="M26 45h18" stroke="rgba(237,237,237,0.16)" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="38" cy="31" r="13" fill="#1a1a1c" stroke="#a6a6ac" stroke-width="1.5"/>
+          <path d="m47.5 40.5 8 8" stroke="#a6a6ac" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="m34.5 27.5 7 7m0-7-7 7" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <p id="search-empty-text">No settings match your search</p>
+        <button class="btn-quiet" id="search-reset" type="button">Clear search</button>
+      </div>
+
+      <div id="list"></div>
+
+      <section id="s-files">
+        <div class="sec-head">
+          <h2>Console files</h2>
+        </div>
+        <div class="card">
+          <div class="acts">
+            <a class="act" id="a-status" href="#" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>
+              <span>Open status.txt</span>
+            </a>
+            <a class="act" id="a-report" href="#">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+              <span>Download report.zip</span>
+            </a>
+            <a class="act" id="a-report-prev" href="#">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+              <span>Download report-prev.zip</span>
+            </a>
+          </div>
+          <p class="files-note">The report is what a tester sends back with a problem (no personal data). While Tools &rarr; Write Report is On, NG writes a new one after each game; turn it Off and On for one now. report-prev.zip is the one before: the report of a game with a problem stays there through the good games after it.</p>
+        </div>
+      </section>
+
+      <footer id="foot">
+        <div class="foot-inner">
+          <svg class="psvh-foot" viewBox="3 3 198.5 107" aria-hidden="true"><use href="#sym-psvh"/></svg>
+          <div class="foot-lines">
+            <p class="foot-credits">FGNG by bsk193 and Sword. Fixed by PSVIETHOA for firmware 14.42 and game 01.002.001 / 01.003.001.</p>
+            <p id="foot-meta"></p>
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
 </div>
-<footer id="foot"></footer>
 <div id="toast" role="status" aria-live="polite"></div>
+
 <script>
 "use strict";
 /* the settings table of this build (switches/switches.def), put in by tools/gen_webui.py */
 const T = /*NG_SCHEMA*/{"sections":[],"rows":{},"switches":[]}/*NG_SCHEMA_END*/;
+const SVG_NS = "http://www.w3.org/2000/svg";
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-let key = "", auth = 0, values = {}, rows = {}, busy = 0, lost = 0;
+const svgEl = (tag, attrs) => {
+  const e = document.createElementNS(SVG_NS, tag);
+  if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+};
+const svgChev = (cls) => {
+  const s = svgEl("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
+  if (cls) s.setAttribute("class", cls);
+  s.appendChild(svgEl("path", { d: "m6 9 6 6 6-6" }));
+  return s;
+};
+const NAV_ICONS = new Set(["fg", "tuning", "upscaling", "overlay", "start", "taa", "patches", "more", "tools", "advanced", "files"]);
+const svgNavIcon = (id) => {
+  const s = svgEl("svg", { class: "nav-ic", width: "18", height: "18", "aria-hidden": "true" });
+  s.appendChild(svgEl("use", { href: "#ic-" + (NAV_ICONS.has(id) ? id : "default") }));
+  return s;
+};
+let key = "", auth = 0, values = {}, rows = {}, busy = 0, lost = 0, advWasOpen = false, lastSceneKey = "";
 
 /* the code: from the address the QR code gave (then out of the address bar), else the one this browser kept */
 try {
@@ -203,7 +1511,7 @@ async function logo() {
       const s = document.createElement("canvas"), n = 96, lw = x1 - x0, k = Math.min((n - 12) / lw, (n - 12) / h);
       s.width = s.height = n;
       const q = s.getContext("2d");
-      q.fillStyle = "#160830"; q.beginPath();
+      q.fillStyle = "#141415"; q.beginPath();
       if (q.roundRect) q.roundRect(0, 0, n, n, 20); else q.rect(0, 0, n, n);
       q.fill();
       q.drawImage(c, x0, 0, lw, h, (n - lw * k) / 2, (n - h * k) / 2, lw * k, h * k);
@@ -215,61 +1523,159 @@ async function logo() {
 /* --- the rows --- */
 function control(s, row) {
   const m = T.rows[s.name], opts = m && m.options;
-  const top = el("div", "top"), name = el("div", "name", m ? m.label : s.name);
-  if (m) name.appendChild(el("small", "", s.name));
-  if (m && m.start) { const t = el("span", "tag", "next start"); t.title = "Takes effect at the game's next start"; name.insertBefore(t, name.querySelector("small")); }
-  const pre = el("span", "tag p", "preset"); pre.title = "Set by the preset. Change it here and your value wins."; pre.hidden = true;
-  name.insertBefore(pre, name.querySelector("small"));
-  top.appendChild(name); row.appendChild(top);
-  const short = m && m.text ? m.text : "";
-  if (short) row.appendChild(el("p", "desc", short));
-  if (s.text && s.text !== short) {
-    row.appendChild(el("p", "desc long", s.text));
-    const b = el("button", "more", "Details"); b.type = "button";
-    b.onclick = () => { b.textContent = row.classList.toggle("open") ? "Less" : "Details"; };
-    row.appendChild(b);
+  const labelText = m ? m.label : s.name;
+  const isSwitch = !opts && s.min === 0 && s.max === 1;
+  if (isSwitch) row.classList.add("is-sw");
+
+  const grid = el("div", "row-grid");
+  const head = el("div", "row-head");
+  const nameWrap = el("div", "name-wrap");
+  nameWrap.appendChild(el("div", "name", labelText));
+
+  const metaLine = el("div", "meta-line");
+  metaLine.appendChild(el("span", "key", s.name));
+  if (m && m.start) {
+    const t = el("span", "flag", "Next start");
+    t.title = "Takes effect at the game's next start";
+    metaLine.appendChild(t);
   }
+  const pre = el("span", "flag pre", "Preset");
+  pre.title = "Set by the preset. Change it here and your value wins.";
+  pre.hidden = true;
+  metaLine.appendChild(pre);
+  nameWrap.appendChild(metaLine);
+  head.appendChild(nameWrap);
+  grid.appendChild(head);
+
   const set = (v) => change(s, v, row);
   let show;
   if (opts) {
-    const box = el("div", "opts"); box.setAttribute("role", "group"); box.setAttribute("aria-label", m.label);
-    const bs = opts.map(([v, label]) => { const b = el("button", "", label); b.type = "button"; b.onclick = () => set(v); box.appendChild(b); return [v, b]; });
-    row.insertBefore(box, row.children[1] || null);
+    const ctl = el("div", "row-ctl");
+    const box = el("div", "opts");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", labelText);
+    box.dataset.n = String(opts.length);
+    const bs = opts.map(([v, label]) => {
+      const b = el("button", "", label);
+      b.type = "button";
+      b.onclick = () => set(v);
+      box.appendChild(b);
+      return [v, b];
+    });
+    if (opts.length === 3) {
+      let maxIdx = 0, maxLen = 0;
+      opts.forEach(([, label], idx) => { if (label.length > maxLen) { maxLen = label.length; maxIdx = idx; } });
+      if (maxLen > 12 && (maxIdx === 0 || maxIdx === 2)) {
+        box.classList.add("opts-long");
+        bs[maxIdx][1].classList.add("opt-wide");
+      }
+    }
+    ctl.appendChild(box);
+    grid.appendChild(ctl);
     show = (v) => bs.forEach(([o, b]) => b.setAttribute("aria-pressed", o === v ? "true" : "false"));
-  } else if (s.min === 0 && s.max === 1) {
-    const b = el("button", "sw"); b.type = "button"; b.setAttribute("role", "switch"); b.setAttribute("aria-label", m ? m.label : s.name);
+  } else if (isSwitch) {
+    const b = el("button", "sw");
+    b.type = "button";
+    b.setAttribute("role", "switch");
+    b.setAttribute("aria-label", labelText);
     b.onclick = () => set(b.getAttribute("aria-checked") === "true" ? 0 : 1);
-    top.appendChild(b);
+    head.appendChild(b);
     show = (v) => b.setAttribute("aria-checked", v ? "true" : "false");
   } else {
-    const box = el("div", "num"), n = el("input"); n.type = "number"; n.min = s.min; n.max = s.max; n.step = 1; n.setAttribute("aria-label", m ? m.label : s.name);
+    const ctl = el("div", "row-ctl");
+    const box = el("div", "num");
+    const n = el("input");
+    n.type = "number"; n.min = s.min; n.max = s.max; n.step = 1;
+    n.setAttribute("aria-label", labelText);
     const span = s.max - s.min;
     let r = null;
-    if (span <= 1000) { r = el("input"); r.type = "range"; r.min = s.min; r.max = s.max; r.step = 1; r.setAttribute("aria-label", (m ? m.label : s.name) + " slider");
-      r.oninput = () => { n.value = r.value; }; r.onchange = () => set(+r.value); box.appendChild(r); }
-    else { const dn = el("button", "", "−"), up = el("button", "", "+"); dn.type = up.type = "button";
-      dn.onclick = () => set(Math.max(s.min, +n.value - 1)); up.onclick = () => set(Math.min(s.max, +n.value + 1)); box.appendChild(dn); box.appendChild(up); }
-    n.onchange = () => { const v = Math.round(+n.value); if (Number.isFinite(v) && v >= s.min && v <= s.max) set(v); else { toast(s.min + " to " + s.max, 1); show(values[s.name]); } };
-    box.appendChild(n); row.insertBefore(box, row.children[1] || null);
-    show = (v) => { if (document.activeElement !== n) n.value = v; if (r && document.activeElement !== r) r.value = v; };
+    if (span <= 1000) {
+      r = el("input"); r.type = "range"; r.min = s.min; r.max = s.max; r.step = 1;
+      r.setAttribute("aria-label", labelText + " slider");
+      r.oninput = () => { n.value = r.value; };
+      r.onchange = () => set(+r.value);
+      box.appendChild(r);
+    } else {
+      const dn = el("button", "", "\u2212"), up = el("button", "", "+");
+      dn.type = up.type = "button";
+      dn.setAttribute("aria-label", "Decrease " + labelText);
+      up.setAttribute("aria-label", "Increase " + labelText);
+      dn.onclick = () => set(Math.max(s.min, +n.value - 1));
+      up.onclick = () => set(Math.min(s.max, +n.value + 1));
+      box.append(dn, up);
+    }
+    n.onchange = () => {
+      const v = Math.round(+n.value);
+      if (Number.isFinite(v) && v >= s.min && v <= s.max) set(v);
+      else { toast(s.min + " to " + s.max, 1); show(values[s.name]); }
+    };
+    box.appendChild(n);
+    ctl.appendChild(box);
+    grid.appendChild(ctl);
+    show = (v) => {
+      if (document.activeElement !== n) n.value = v;
+      if (r && document.activeElement !== r) r.value = v;
+    };
   }
-  rows[s.name] = { show, pre, row };
+
+  const short = m && m.text ? m.text : "";
+  const hasLong = !!(s.text && s.text !== short);
+  if (short || hasLong) {
+    const body = el("div", "row-body");
+    if (short) body.appendChild(el("p", "desc", short));
+    if (hasLong) {
+      body.appendChild(el("p", "desc long", s.text));
+      const b = el("button", "more");
+      b.type = "button";
+      b.setAttribute("aria-expanded", "false");
+      const lbl = el("span", "", "Details");
+      b.append(lbl, svgChev(""));
+      b.onclick = () => {
+        const open = row.classList.toggle("open");
+        lbl.textContent = open ? "Hide details" : "Details";
+        b.setAttribute("aria-expanded", open ? "true" : "false");
+      };
+      body.appendChild(b);
+    }
+    grid.appendChild(body);
+  }
+  row.appendChild(grid);
+
+  const hay = (labelText + " " + s.name + " " + short + " " + (s.text || "")).toLowerCase();
+  rows[s.name] = { show, pre, row, hay };
 }
 
-/* the column of the sections (a wide window only): a link each, the one in view marked */
-function nav(box, title) {
-  const a = el("a", "", title); a.href = "#" + box.id; $("nav").appendChild(a);
-  a.onclick = () => { const d = box.querySelector("details"); if (d) d.open = true; };
+/* section navigation */
+function addNav(box, title, count, secId) {
+  const a = el("a");
+  a.href = "#" + box.id;
+  const left = el("span", "nav-left");
+  left.append(svgNavIcon(secId), el("span", "", title));
+  a.appendChild(left);
+  if (count != null) a.appendChild(el("span", "nc", String(count)));
+  $("nav").appendChild(a);
+  a.onclick = (e) => {
+    const d = box.querySelector("details");
+    if ($("q").value) {
+      e.preventDefault();
+      $("q").value = "";
+      applyFilter();
+      if (d) d.open = true;
+      for (const l of $("nav").children) l.setAttribute("aria-current", l === a ? "true" : "false");
+      try { history.replaceState(null, "", "#" + box.id); } catch (x) {}
+      requestAnimationFrame(() => box.scrollIntoView({ behavior: "instant", block: "start" }));
+      return;
+    }
+    if (d) d.open = true;
+  };
   if (window.IntersectionObserver) {
-    /* the sections in the band now (two columns can show two at once): the first of them in the page's order is
-       marked; between two sections the mark stays */
-    nav.in = nav.in || new Set();
-    nav.seen = nav.seen || new IntersectionObserver((es) => {
-      es.forEach((e) => { if (e.isIntersecting) nav.in.add(e.target.id); else nav.in.delete(e.target.id); });
-      const links = [...$("nav").children], at = links.find((l) => nav.in.has(l.hash.slice(1)));
+    addNav.in = addNav.in || new Set();
+    addNav.seen = addNav.seen || new IntersectionObserver((es) => {
+      es.forEach((e) => { if (e.isIntersecting) addNav.in.add(e.target.id); else addNav.in.delete(e.target.id); });
+      const links = [...$("nav").children], at = links.find((l) => addNav.in.has(l.hash.slice(1)));
       if (at) for (const l of links) l.setAttribute("aria-current", l === at ? "true" : "false");
-    }, { rootMargin: "-20% 0px -70% 0px" });
-    nav.seen.observe(box);
+    }, { rootMargin: "-15% 0px -70% 0px" });
+    addNav.seen.observe(box);
   }
 }
 
@@ -280,58 +1686,231 @@ function build() {
   T.sections.forEach((sec) => {
     const box = el("section"), card = el("div", "card");
     box.id = "s-" + sec.id;
-    box.appendChild(el("h2", "", sec.title));
-    sec.rows.forEach((n) => { if (!by[n]) return; const row = el("div", "row"); control(by[n], row); card.appendChild(row); used.add(n); });
-    box.appendChild(card); list.appendChild(box); nav(box, sec.title);
+    let count = 0;
+    sec.rows.forEach((n) => {
+      if (!by[n]) return;
+      const row = el("div", "row");
+      control(by[n], row);
+      card.appendChild(row);
+      used.add(n);
+      count++;
+    });
+    const head = el("div", "sec-head");
+    head.append(el("h2", "", sec.title), el("span", "sec-count", String(count)));
+    box.append(head, card);
+    list.appendChild(box);
+    addNav(box, sec.title, count, sec.id);
   });
   const rest = T.switches.filter((s) => !used.has(s.name));
   if (rest.length) {
     const d = el("details"), sum = el("summary"), card = el("div", "card");
-    sum.appendChild(el("h2", "", "Advanced (" + rest.length + " without a row in the game's menu)"));
+    d.id = "adv-details";
+    const left = el("div", "adv-left");
+    left.append(el("h2", "", "Advanced"), el("span", "adv-sub", "Settings not shown in the game's menu"));
+    const right = el("span", "adv-right");
+    right.append(el("span", "sec-count", String(rest.length)), svgChev("adv-chev"));
+    sum.append(left, right);
     d.appendChild(sum);
     rest.forEach((s) => { const row = el("div", "row"); control(s, row); card.appendChild(row); });
     d.appendChild(card);
-    const box = el("section", "all"); box.id = "s-advanced"; box.appendChild(d); list.appendChild(box); nav(box, "Advanced");
+    const box = el("section"); box.id = "s-advanced"; box.appendChild(d);
+    list.appendChild(box);
+    addNav(box, "Advanced", rest.length, "advanced");
   }
-  nav($("s-files"), "Console files");
+  addNav($("s-files"), "Console files", null, "files");
+  const firstNav = $("nav").firstElementChild;
+  if (firstNav) firstNav.setAttribute("aria-current", "true");
+}
+
+/* live search filter */
+function applyFilter() {
+  const raw = $("q").value.trim();
+  const q = raw.toLowerCase();
+  const terms = q ? q.split(/\s+/) : [];
+  const adv = $("adv-details");
+  $("q-clear").hidden = !raw;
+  $("q-kbd").hidden = !!raw;
+  if (!terms.length) {
+    for (const n in rows) rows[n].row.hidden = false;
+    for (const sec of $("list").children) sec.hidden = false;
+    if (adv) adv.open = advWasOpen;
+    $("q-count").hidden = true;
+    $("search-empty").hidden = true;
+    return;
+  }
+  if (adv && $("q-count").hidden) advWasOpen = adv.open;
+  let shown = 0;
+  for (const sec of $("list").children) {
+    let secShown = 0;
+    const secRows = sec.querySelectorAll(".row");
+    for (const rowEl of secRows) {
+      const hit = terms.every((t) => rowEl._hay.indexOf(t) >= 0);
+      rowEl.hidden = !hit;
+      if (hit) { secShown++; shown++; }
+    }
+    sec.hidden = secShown === 0;
+    if (sec.id === "s-advanced" && adv && secShown > 0) adv.open = true;
+  }
+  $("q-count").textContent = shown + "/" + T.switches.length;
+  $("q-count").hidden = false;
+  $("search-empty").hidden = shown > 0;
+  if (shown === 0) $("search-empty-text").textContent = "No settings match \u201c" + raw + "\u201d";
+}
+
+/* coastal sunset frame-pacing scene */
+function renderPacingScene(mode, ratio) {
+  const genPerReal = mode === "running" ? Math.min(3, Math.max(0, Math.round(ratio) - 1)) : -1;
+  const sceneKey = mode + ":" + genPerReal;
+  if (sceneKey === lastSceneKey) return;
+  lastSceneKey = sceneKey;
+
+  const rail = $("car-rail");
+  const frag = document.createDocumentFragment();
+  if (mode === "running") {
+    const step = genPerReal === 0 ? 112 : genPerReal === 1 ? 136 : genPerReal === 2 ? 168 : 188;
+    const carW = genPerReal >= 3 ? 52 : 58;
+    const carH = Math.round(carW / 3);
+    const carY = 176 - carH;
+    rail.style.setProperty("--car-step", step + "px");
+    const period = genPerReal + 1;
+    const sub = step / period;
+    for (let x = 324 - step; x < 980; x += step) {
+      for (let i = 0; i < period; i++) {
+        const cx = Math.round(x + i * sub);
+        const isReal = i === 0;
+        const u = svgEl("use", {
+          href: "#sym-car",
+          x: String(cx),
+          y: String(carY),
+          width: String(carW),
+          height: String(carH),
+          class: isReal ? "car-real" : "car-gen"
+        });
+        if (!isReal && genPerReal > 1) {
+          u.setAttribute("opacity", (0.58 + (i / period) * 0.38).toFixed(2));
+        }
+        frag.appendChild(u);
+        frag.appendChild(svgEl("rect", {
+          x: String(cx + Math.round(carW / 2) - (isReal ? 2 : 1)),
+          y: "189",
+          width: isReal ? "4" : "2.5",
+          height: isReal ? "7" : "5",
+          rx: "1",
+          class: isReal ? "tick-real" : "tick-gen"
+        }));
+      }
+    }
+  } else if (mode === "idle") {
+    frag.appendChild(svgEl("use", {
+      href: "#sym-car",
+      x: "450",
+      y: "157",
+      width: "58",
+      height: "19",
+      class: "car-idle"
+    }));
+  }
+  rail.replaceChildren(frag);
+}
+
+function setStatusItem(id, text, cls) {
+  const host = $(id);
+  host.className = "meta-item" + (cls ? " " + cls : "");
+  const dot = el("span", "dot"); dot.setAttribute("aria-hidden", "true");
+  host.replaceChildren(dot, el("span", "", text));
 }
 
 /* --- the console --- */
-const GAME = { "running": "Frame gen running", "paused": "Frame gen paused", "unlocked": "Unlocked", "waiting-for-game": "Waiting for the game",
-  "starting": "Starting", "stopped": "Stopped", "left-alone": "Game left alone" };
+const GAME = {
+  "running": "Frame gen running", "paused": "Frame gen paused", "unlocked": "Unlocked",
+  "waiting-for-game": "Waiting for the game", "starting": "Starting", "stopped": "Stopped",
+  "left-alone": "Game left alone"
+};
+const IDLE_NOTE = {
+  "waiting-for-game": "Pacing starts once the game launches",
+  "paused": "Frame generation paused",
+  "starting": "Starting frame generation",
+  "stopped": "Frame generation stopped",
+  "left-alone": "Game running without frame generation",
+  "unlocked": "Waiting for live frame timing"
+};
 const GATE = $("gate-text").textContent;
 function take(j) {
   lost = 0;
   auth = j.auth; values = {};
-  $("p-ver").innerHTML = ""; $("p-ver").append("FGNG ", el("b", "", j.version), j.build === "debug" ? " debug" : "");
-  $("p-game").textContent = GAME[j.game] || j.game || "?"; $("p-game").className = "pill" + (j.game === "running" ? " ok" : "");
-  const f = j.fps || [0, 0], fp = $("p-fps");
-  fp.hidden = !(j.game === "running" && f[1] > 0);
-  if (!fp.hidden) { fp.innerHTML = ""; fp.append(el("b", "", f[0].toFixed(0)), " → ", el("b", "", f[1].toFixed(0)), " fps"); }
-  const a = $("p-auth");
-  a.textContent = auth === 1 ? "Unlocked" : auth < 0 ? "Locked for a minute" : "Read only"; a.className = "pill" + (auth === 1 ? " ok" : " bad");
+  $("p-ver").textContent = "FGNG " + j.version + (j.build === "debug" ? " debug" : "");
+  const gameText = GAME[j.game] || j.game || "Idle";
+  setStatusItem("p-game", gameText, j.game === "running" ? "ok" : "");
+
+  const f = j.fps || [0, 0], fp = $("p-fps"), mult = $("p-mult"), idle = $("p-idle");
+  const pacing = $("pacing"), legend = $("cadence-legend"), note = $("p-note");
+  const showFps = j.game === "running" && f[1] > 0;
+  fp.hidden = !showFps;
+  mult.hidden = !showFps;
+  idle.hidden = showFps;
+  legend.hidden = !showFps;
+  if (showFps) {
+    pacing.className = "is-running";
+    fp.replaceChildren(
+      el("span", "fps-in", f[0].toFixed(0)),
+      el("span", "fps-arrow", "\u2192"),
+      document.createTextNode(f[1].toFixed(0)),
+      el("span", "fps-unit", "fps")
+    );
+    const ratio = f[0] > 0 ? f[1] / f[0] : 1;
+    const genPerReal = Math.min(3, Math.max(0, Math.round(ratio) - 1));
+    mult.textContent = f[0] > 0 ? ratio.toFixed(1) + "\u00d7 output" : "";
+    note.textContent = genPerReal === 0 ? "Native game pacing" : genPerReal === 1 ? "1 generated per game frame" : genPerReal + " generated per game frame";
+    renderPacingScene("running", ratio);
+  } else {
+    pacing.className = "is-idle";
+    idle.className = "";
+    idle.textContent = gameText;
+    note.textContent = IDLE_NOTE[j.game] || "Live frame pacing appears when running";
+    renderPacingScene("idle", 0);
+  }
+
+  setStatusItem("p-auth", auth === 1 ? "Unlocked" : auth < 0 ? "Locked for a minute" : "Read only", auth === 1 ? "ok" : "bad");
   if (auth === 0 && key) { key = ""; try { localStorage.removeItem("ngk"); } catch (e) {} } /* a code that is not right is not sent again */
   $("gate").style.display = auth === 1 ? "none" : "block";
   $("gate-form").hidden = auth < 0;
   $("gate-text").textContent = auth < 0 ? "Too many wrong keys. Wait a minute, then try again." : GATE;
-  $("a-status").href = auth === 1 ? "status.txt?k=" + key : "#"; $("a-report").href = auth === 1 ? "report.zip?k=" + key : "#"; $("a-report-prev").href = auth === 1 ? "report-prev.zip?k=" + key : "#";
+  $("a-status").href = auth === 1 ? "status.txt?k=" + key : "#";
+  $("a-report").href = auth === 1 ? "report.zip?k=" + key : "#";
+  $("a-report-prev").href = auth === 1 ? "report-prev.zip?k=" + key : "#";
   for (const n in j.s) {
     values[n] = j.s[n][0];
     const r = rows[n];
     if (r && !r.row.classList.contains("busy")) { r.show(j.s[n][0]); r.pre.hidden = !j.s[n][1]; }
   }
 }
+
 async function ask(url, post) {
   const r = await fetch(url, { method: post ? "POST" : "GET", cache: "no-store" });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || ("error " + r.status));
   return j;
 }
+
 async function refresh() {
   if (busy || document.hidden) return;
   try { take(await ask("api/state" + (key ? "?k=" + key : ""))); }
-  catch (e) { if (++lost === 2) { $("p-game").textContent = "No answer from the console"; $("p-game").className = "pill bad"; } }
+  catch (e) {
+    if (++lost === 2) {
+      setStatusItem("p-game", "No answer from the console", "bad");
+      $("pacing").className = "is-lost";
+      $("p-fps").hidden = true;
+      $("p-mult").hidden = true;
+      $("cadence-legend").hidden = true;
+      $("p-idle").hidden = false;
+      $("p-idle").className = "bad";
+      $("p-idle").textContent = "No answer from the console";
+      $("p-note").textContent = "Check console power and local network";
+      renderPacingScene("lost", 0);
+    }
+  }
 }
+
 async function change(s, v, row) {
   if (auth !== 1) { toast("Enter the key first", 1); $("gate-code").focus(); rows[s.name].show(values[s.name]); return; }
   if (s.name === "web" && !v && !confirm("Turn this page off? It comes back with web=1 in settings.txt, or from the game's FGNG Settings.")) { rows[s.name].show(values[s.name]); return; }
@@ -340,21 +1919,41 @@ async function change(s, v, row) {
     const j = await ask("api/set?k=" + key + "&name=" + s.name + "&value=" + v, 1);
     row.classList.remove("busy"); take(j);
     const m = T.rows[s.name];
-    toast(m && m.start ? "Saved. It takes effect at the game's next start." : "Saved");
+    toast(m && m.start ? "Saved \u2014 applies at next start" : "Saved");
     if (s.name === "web_port") setTimeout(() => { location.href = location.protocol + "//" + location.hostname + ":" + v + "/?k=" + key; }, 1500);
   } catch (e) { row.classList.remove("busy"); rows[s.name].show(values[s.name]); toast(String(e.message || e), 1); }
   busy--;
 }
+
 $("gate-form").onsubmit = (e) => {
   e.preventDefault();
   const k = $("gate-code").value.trim();
-  if (!/^[0-9]{6}$/.test(k)) { toast("The key has 6 digits", 1); return; }
+  if (!/^[0-9]{6}$/.test(k)) { toast("Key must be 6 digits", 1); return; }
   key = k; try { localStorage.setItem("ngk", k); } catch (x) {}
-  refresh().then(() => { if (auth === 1) { toast("Unlocked"); $("gate-code").value = ""; } else if (auth === 0) toast("That key is not right", 1); });
+  refresh().then(() => { if (auth === 1) { toast("Unlocked"); $("gate-code").value = ""; } else if (auth === 0) toast("Incorrect key", 1); });
 };
-for (const id of ["a-status", "a-report", "a-report-prev"]) $(id).addEventListener("click", (e) => { if (auth !== 1) { e.preventDefault(); toast("Enter the key first", 1); } });
-$("foot").textContent = T.switches.length + " settings · changes go to settings.txt on the console, as a row of the game's FGNG Settings does";
-build(); logo(); refresh();
+
+for (const id of ["a-status", "a-report", "a-report-prev"]) {
+  $(id).addEventListener("click", (e) => { if (auth !== 1) { e.preventDefault(); toast("Enter the key first", 1); } });
+}
+
+$("q").addEventListener("input", applyFilter);
+$("q").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("q").value) { $("q").value = ""; applyFilter(); } });
+$("q-clear").onclick = () => { $("q").value = ""; applyFilter(); $("q").focus(); };
+$("search-reset").onclick = () => { $("q").value = ""; applyFilter(); $("q").focus(); };
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const t = document.activeElement && document.activeElement.tagName;
+    if (t !== "INPUT" && t !== "TEXTAREA") { e.preventDefault(); $("q").focus(); }
+  }
+});
+
+$("foot-meta").textContent = T.switches.length + " settings \u00b7 Saved to settings.txt on the console";
+build();
+for (const n in rows) rows[n].row._hay = rows[n].hay;
+renderPacingScene("idle", 0);
+logo();
+refresh();
 setInterval(refresh, 2000);
 document.addEventListener("visibilitychange", refresh);
 </script>

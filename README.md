@@ -20,11 +20,14 @@
   <a href="docs/REFERENCE.md"><b>Reference</b></a>
 </p>
 
+<p align="center"><a href="https://psviethoa.com"><img src="docs/readme/psvh.svg" alt="PSVIETHOA" width="150"></a><br><b>Fixed by PSVIETHOA</b></p>
+
 > [!NOTE]
 > **This is a fork, fixed by [PSVIETHOA](https://psviethoa.com).** FGNG 1.0.0-psvh1 adds firmware 14.42, the game's 01.003.001
 > beside 01.002.001, and repacked and translated copies.
 > What changed, how to use it, and what has not run on a console yet: **[docs/PSVIETHOA.md](docs/PSVIETHOA.md)**
-> (English, Tiếng Việt). FGNG itself is by bsk193 and Sword: [Swordpdf/ps5-fgng](https://github.com/Swordpdf/ps5-fgng).
+> (English, Tiếng Việt). Its files: [this fork's releases](https://github.com/thanhsondev/ps5-fgng/releases); the
+> downloads below are the official ones. FGNG itself is by bsk193 and Sword: [Swordpdf/ps5-fgng](https://github.com/Swordpdf/ps5-fgng).
 
 ## Highlights
 
@@ -101,6 +104,10 @@ FGNG is written by [bsk193](https://github.com/bsk193) and [Sword](https://githu
 VibePorter's exact UI masks are carried here. FSR 3.1 comes from the AMD FidelityFX SDK (MIT). The game patches and
 their authors, and VI-Patch (ZiZc3), the method of the menu tab: [reference, Credits](docs/REFERENCE.md#credits).
 FGNG contains nothing of Lossless Scaling.
+
+This fork: PSVIETHOA. The profiles of 01.003.001 are jamesst20's
+([PR #281](https://github.com/Swordpdf/ps5-fgng/pull/281)). The settings page's design pass used the
+[unslop](https://github.com/heydamir/unslop) skill by Damir Sokolovsky (CC BY 4.0).
 
 ## License
 
