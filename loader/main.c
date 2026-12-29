@@ -56,7 +56,8 @@ uint64_t sceKernelGetTscFrequency(void);
 #define NG_SCREEN_MEASURE_WAIT_MS 120000 /* the longest a notification waits for the display measure once the waits after
                                           * the launch are over (screen_wait_end) */
 #define NG_MVFG_DIR "/data/ps5-fg" /* ps5-mvfg's folder: its lock files are read (loader/life.c), nothing else */
-#define NG_VERSION  "1.0.0"
+#define NG_VERSION  "1.0.0-psvh1"
+#define NG_FIXED_BY "PSVIETHOA" /* this fork's fixes on FGNG 1.0.0 by bsk193 and Sword (README.md) */
 #define NG_LAUNCH_WAIT_S 600u
 
 #ifdef NG_DEBUG_BUILD
@@ -276,7 +277,7 @@ static int waiting(void)
     const int closing_changed = ng_life_closing_check(now_ms(), 0);
     ng_extras_tick(NULL, NULL, NULL); /* a report asked for (loader/extras.c): its report= line below */
     static char w[2560];
-    int n = snprintf(w, sizeof w, "version=" NG_VERSION "\nbuild=" NG_FLAVOUR "\nstate=waiting-for-game\n"
+    int n = snprintf(w, sizeof w, "version=" NG_VERSION "\nfixed_by=" NG_FIXED_BY "\nbuild=" NG_FLAVOUR "\nstate=waiting-for-game\n"
                                   "why=start the game now: NG takes its memory while the game starts\n"
                                   "last_game_left=%s\n", last_left);
     if (ng_life_closing()[0] && n > 0 && (size_t)n < sizeof w)
@@ -426,6 +427,7 @@ static int write_status(const char *state, int code)
     }
     int n = snprintf(text, sizeof text,
                      "version=" NG_VERSION "\n"
+                     "fixed_by=" NG_FIXED_BY "\n"
                      "build=" NG_FLAVOUR "\n"
                      "firmware=%x.%02x\n"
                      "settings_lines_skipped=%d\n"
@@ -1655,7 +1657,7 @@ int main(void)
     mkdir(NG_DIR, 0777);
     card_licence(NG_DIR "/card_glyphs.LICENCE.txt");
     ng_bb_init(NG_DIR); /* the log that survives a console crash (loader/blackbox.h) */
-    ng_bb("loader start: version " NG_VERSION ", " NG_FLAVOUR " build, pid %d", (int)getpid());
+    ng_bb("loader start: version " NG_VERSION " (fixed by " NG_FIXED_BY "), " NG_FLAVOUR " build, pid %d", (int)getpid());
     ng_extras_build(NG_VERSION ", " NG_FLAVOUR " build"); /* report.txt's build line */
     ng_inject_set_name(NG_PROC_NAME); /* listed (and endable) in a payload manager; how a newer loader finds this one */
     ng_life_init(NG_DIR, NG_SETTINGS, NG_MVFG_DIR, &life_os, getpid(), NG_VERSION);
@@ -1676,7 +1678,7 @@ int main(void)
         ng_inject_idle = web_idle;
     }
     unlink(NG_STOP); /* a stop file from before this loader was sent is not for it (seen: it ended the next run at once) */
-    ng_note(NG_NOTE_INFO, "FrameGen NextGeneration " NG_VERSION " is ready. Start the game: NG goes in at each start.");
+    ng_note(NG_NOTE_INFO, "FrameGen NextGeneration " NG_VERSION " is ready. Fixed by " NG_FIXED_BY ". Start the game: NG goes in at each start.");
     for (;;) {
         int launch = NG_INJ_NO_GAME;
         pid_t game = 0;

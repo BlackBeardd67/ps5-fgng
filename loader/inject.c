@@ -1462,8 +1462,9 @@ look:
     ng_bb_nosync("launch: waiting for the game's register call");
 
     /* the game's first register call comes within seconds, but not on every console: a repacked game read through a
-     * mount on a slow disk was seen to take longer than 30 s (12.40), and ps5-mvfg waited 90 s. If none comes, the game registered before the hook
-     * was in: the blob stays (it only forwards), and this start of the game runs without NG's memory. */
+     * mount on a slow disk was seen to take longer than 30 s (12.40), and ps5-mvfg waited 90 s. If none comes, the game
+     * registered before the hook was in: the blob stays (it only forwards), and this start of the game runs without
+     * NG's memory. */
     for (int i = 0; i < NG_REGISTER_WAIT_S * 50; i++) {
         sleep_ms(20);
         if (gone(pid)) { /* asked each pass: no menu row write (gametab) and no read into a game on its way out */

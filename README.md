@@ -20,6 +20,12 @@
   <a href="docs/REFERENCE.md"><b>Reference</b></a>
 </p>
 
+> [!NOTE]
+> **This is a fork, fixed by [PSVIETHOA](https://psviethoa.com).** FGNG 1.0.0-psvh1 adds firmware 14.42, the game's 01.003.001
+> beside 01.002.001, and repacked and translated copies.
+> What changed, how to use it, and what has not run on a console yet: **[docs/PSVIETHOA.md](docs/PSVIETHOA.md)**
+> (English, Tiếng Việt). FGNG itself is by bsk193 and Sword: [Swordpdf/ps5-fgng](https://github.com/Swordpdf/ps5-fgng).
+
 ## Highlights
 
 | Feature | What you get |

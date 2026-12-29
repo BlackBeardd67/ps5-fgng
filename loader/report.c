@@ -360,7 +360,7 @@ static void list_xml(const struct ng_report_in *in)
  * start (loader/gametab.c), and the game's count of its GPU memory (loader/budget.c), are in no other part of the head */
 static void status_head(const uint8_t *s, uint32_t len, int before)
 {
-    static const char *const keys[] = { "version=", "build=", "firmware=", "game=", "state=", "why=",
+    static const char *const keys[] = { "version=", "fixed_by=", "build=", "firmware=", "game=", "state=", "why=",
                                         "game_graphics_kept=", "gpu_budget=" };
     static const char *const keys_before[] = { "live=", "fx_fix=", "fx_memory=" };
     for (uint32_t i = 0; i < len;) {
