@@ -1,90 +1,145 @@
-# Hướng dẫn cài FGNG và LSFG 4 cho GTA VI
+# Hướng dẫn cài FGNG và LSFG 4 cho GTA VI trên PS5
 
 Dành cho bản **FGNG 1.0.0-psvh1** của PSVIETHOA. Làm lần đầu mất khoảng 10 phút.
 
-> **`Lossless.dll` không chép vào PS5.** Bạn dùng nó trên máy tính để tạo ra tệp `lsfg4.ngp`, rồi chỉ chép `lsfg4.ngp` vào PS5.
+## Bạn dùng máy nào?
 
-**Có hai trang web khác nhau, đừng nhầm:**
+Tìm cột của máy mình và làm theo. Đây là các mức dùng với bản LSFG 4.
 
-| Trang | Dùng để | Có chỗ thả tệp không |
+| | PS5 thường, PS5 Slim | PS5 Pro |
 | --- | --- | --- |
-| [Trang tạo gói](https://swordpdf.github.io/ps5-fgng/builder/) | biến `Lossless.dll` thành `lsfg4.ngp` | **Có**, khung "Drop Lossless.dll here" |
-| Trang cài đặt FGNG, `http://<IP của PS5>:8111` | chỉnh cài đặt | **Không**. `lsfg4.ngp` chép vào PS5 bằng FTP (bước 4) |
+| **Flow scale** khi tạo gói | **25 %** | **50 %** |
+| **Frame Rates** | 30 to 60 | 30 to 60 |
+| **Generator** | MOTION | MOTION |
+| **Launch Render Size** | 1080p | As shipped |
+| **Upscaler (PS5 Pro)** | bỏ qua | PSSR 50 % |
+| **Graphics (PS5 Pro)** | bỏ qua | PS5 Pro |
+| **Sharpening** | 0 | 40 |
+| Đã chạy thử | PS5 Slim, khoảng 7 phút, không khựng | PS5 Pro, khoảng 3 phút, không khựng |
 
-**Chọn bản nào?**
+Cả hai máy đều thử ở đầu ra 4K, bật HDR, game 01.003.001.
 
-| | Bản thường | Bản LSFG 4 |
-| --- | --- | --- |
-| Tệp | `ps5-fg-ng-1.0.0-psvh1.elf` | `ps5-fg-ng-1.0.0-psvh1-lsfg4.elf` |
-| Cần Lossless Scaling | Không | Có, bản mua trên Steam |
-| Các bước cần làm | 1, 5, 6 | Tất cả |
-
-Mỗi lần chỉ gửi **một** trong hai tệp.
+**Không có Lossless Scaling?** Vẫn dùng được. Tải bản thường, bỏ qua bước 2 và 3.
 
 ## Bước 1. Chuẩn bị
 
-- PS5 hoặc PS5 Pro đã jailbreak, có trình nạp payload ở cổng **9021**.
-- **ShadowMount+** đang chạy.
-- GTA VI bản **01.002.001** hoặc **01.003.001**, bản gốc hay Việt hoá đều được.
-- Tệp `.elf` tải ở [trang phát hành](https://github.com/thanhsondev/ps5-fgng/releases/latest).
-- Địa chỉ IP của PS5: Settings > Network > Connection Status > View Connection Status. Ví dụ bên dưới dùng `192.168.1.50`, bạn thay bằng số của máy mình.
+- PS5 đã jailbreak, có trình nạp payload ở cổng **9021**, và **ShadowMount+** đang chạy.
+- GTA VI bản **01.002.001** hoặc **01.003.001**. Bản gốc hay Việt hoá đều được.
+- Tải **một** trong hai tệp ở [trang phát hành](https://github.com/thanhsondev/ps5-fgng/releases/latest):
+  - `ps5-fg-ng-1.0.0-psvh1-lsfg4.elf`: bản LSFG 4, cần Lossless Scaling.
+  - `ps5-fg-ng-1.0.0-psvh1.elf`: bản thường.
+- Địa chỉ IP của PS5: Settings > Network > Connection Status > View Connection Status.
 
-Làm bản LSFG 4 thì cần thêm máy tính Windows và một phần mềm FTP, ví dụ FileZilla.
+## Bước 2. Tạo tệp `lsfg4.ngp` trên máy tính
 
-## Bước 2. Lấy `Lossless.dll`
+PS5 không đọc được `Lossless.dll`. Bạn phải đổi nó thành `lsfg4.ngp`, và chỉ chép `lsfg4.ngp` vào PS5.
 
-1. Mua và cài **Lossless Scaling** trên Steam, rồi để Steam cập nhật lên bản mới nhất.
-2. Trong thư viện Steam, bấm chuột phải vào **Lossless Scaling** > **Manage** > **Browse local files**.
-3. Trong thư mục vừa mở có tệp `Lossless.dll`. Để nguyên ở đó, chỉ cần nhớ chỗ.
-4. Kiểm tra phiên bản: bấm chuột phải vào tệp > **Properties** > thẻ **Details**. Dòng **File version** phải là **3.3.0.0**.
+**1. Tìm `Lossless.dll`.** Trong Steam, bấm chuột phải vào **Lossless Scaling** > **Manage** > **Browse local files**. Bấm chuột
+phải vào `Lossless.dll` > **Properties** > **Details**: dòng **File version** phải là **3.3.0.0**.
 
-## Bước 3. Chuyển `Lossless.dll` thành `lsfg4.ngp`
+**2. Mở [trang tạo gói](https://swordpdf.github.io/ps5-fgng/builder/)** bằng Chrome hoặc Edge. Tệp được xử lý ngay trong trình
+duyệt, không gửi đi đâu.
 
-PS5 không đọc được tệp `.dll` của Windows. Trang tạo gói lấy 32 shader tạo khung hình trong `Lossless.dll`, dịch sang mã của
-PS5 rồi đóng thành một tệp nhỏ là `lsfg4.ngp`:
+**3. Chọn độ phân giải** PS5 đang xuất ra màn hình. TV 4K thì chọn **4K**. Chọn sai thì gói không chạy.
 
-```
-Lossless.dll (máy tính)  →  trang tạo gói  →  lsfg4.ngp  →  FTP  →  /data/ps5-fg-ng/ (PS5)
-```
+**4. Kéo Flow scale theo máy.** Trang để sẵn 50 %, nên dùng PS5 thường hoặc Slim thì nhớ kéo về 25 %. Đừng kéo vào vùng gạch
+sọc, chưa máy nào chạy thử mức đó.
 
-**3.1. Mở trang.** Vào [trang tạo gói](https://swordpdf.github.io/ps5-fgng/builder/) bằng Chrome hoặc Edge trên máy tính,
-chờ đến khi thấy dòng **Ready. Choose your Lossless.dll.** Tệp được xử lý ngay trong trình duyệt, không gửi đi đâu.
+<img src="readme/hd-4-flow.webp" alt="PS5 thường và PS5 Slim kéo Flow scale về 25 %. PS5 Pro để 50 %" width="620">
 
-**3.2. Chọn Output resolution.** Chọn đúng độ phân giải PS5 đang xuất ra màn hình. Xem trên PS5: Settings > Screen and
-Video > Video Output > Resolution. Mỗi gói chỉ chạy ở đúng độ phân giải của nó. Gói 1440p và 1080p chưa ai chạy thử trên máy thật.
+**5. Thả `Lossless.dll` vào khung** "Drop Lossless.dll here" và chờ khoảng 10 giây, đến khi hiện **Done. Your pack is ready.**
 
-**3.3. Kéo Flow scale.** Số càng cao thì bắt chuyển động càng chính xác, nhưng càng tốn bộ nhớ và GPU.
+<img src="readme/hd-2-xong.webp" alt="Trang báo Done. Your pack is ready, cả 32 ô đã sáng" width="520">
 
-| Mức | Bộ nhớ (ở 4K) | Nên dùng khi |
-| --- | --- | --- |
-| **25 %** | khoảng 26 MB | PS5 thường, PS5 Slim |
-| **33 %** | khoảng 34 MB | PS5 Pro khi muốn nhẹ hơn, hoặc Slim khi muốn thử nét chuyển động hơn |
-| **50 %** | khoảng 62 MB | PS5 Pro |
+**6. Bấm Download lsfg4.ngp.** Tên tệp phải đúng là `lsfg4.ngp`. Bị lưu thành `lsfg4 (1).ngp` thì đổi lại.
 
-Đừng kéo vào vùng gạch sọc: chưa máy nào chạy thử mức đó.
+<img src="readme/hd-3-luu.webp" alt="Khung Save it với nút Download lsfg4.ngp" width="520">
 
-<img src="readme/hd-1-chon.webp" alt="Bước 1 của trang tạo gói: chọn 4K, Flow scale 25 %, rồi thả Lossless.dll vào khung" width="620">
+## Bước 3. Chép `lsfg4.ngp` vào PS5
 
-**3.4. Đưa `Lossless.dll` vào.** Kéo tệp từ thư mục ở bước 2 thả vào khung **Drop Lossless.dll here**. Không kéo được thì bấm
-vào khung, dán đường dẫn thư mục đó vào ô địa chỉ rồi chọn tệp.
+1. **Đóng hẳn game.**
+2. Mở FileZilla, nhập IP của PS5 vào ô Host và `2121` vào ô Port, rồi kết nối. Tên và mật khẩu để trống.
+3. Vào thư mục `/data/ps5-fg-ng`. Chưa có thì tạo mới.
+4. Kéo `lsfg4.ngp` vào đó. Kết quả phải là `/data/ps5-fg-ng/lsfg4.ngp`.
 
-**3.5. Chờ khoảng 10 giây.** Trang chạy lần lượt ba việc, xong việc nào thì ô đó sáng xanh:
+Trang cài đặt FGNG ở cổng 8111 không có chỗ tải tệp lên, phải dùng FTP.
 
-1. **Check the DLL**: kiểm tra đúng bản Lossless Scaling chưa.
-2. **Translate and compile 32 shaders**: dịch từng shader, 32 ô nhỏ sáng dần.
-3. **Write and check the pack**: đóng gói và so với bản chuẩn.
+## Bước 4. Chạy FGNG
 
-Xong thì hiện **Done. Your pack is ready.**
+1. Kiểm tra game đã đóng và ShadowMount+ đang chạy.
+2. Gửi tệp `.elf` lên IP của PS5, cổng **9021**.
+3. Chờ thông báo có chữ **Fixed by PSVIETHOA**, rồi mở game.
 
-<img src="readme/hd-2-xong.webp" alt="Trang báo Done. Your pack is ready, cả 32 ô đã sáng" width="620">
+Khởi động lại PS5 thì gửi lại tệp `.elf`. Muốn tự động, cho nó vào autoload của trình quản lý payload, xếp sau ShadowMount+.
+`lsfg4.ngp` chỉ cần chép một lần.
 
-**3.6. Tải về.** Phải có dòng **the checked pack, byte for byte** màu xanh, rồi bấm **Download lsfg4.ngp**.
+## Bước 5. Chỉnh trong game
 
-<img src="readme/hd-3-luu.webp" alt="Khung Save it với nút Download lsfg4.ngp" width="620">
+1. Bấm tạm dừng > **Settings** > **FGNG Settings**.
+2. Để **Preset = Auto**, rồi chỉnh các mục theo bảng ở đầu trang.
+3. **Đóng và mở lại game.** Frame Rates, Launch Render Size, Upscaler và Graphics chỉ có tác dụng từ lần mở sau.
 
-Tên tệp phải đúng là `lsfg4.ngp`. Nếu trình duyệt lưu thành `lsfg4 (1).ngp`, hãy đổi lại.
+Không có mục nào tên "LSFG". Bản LSFG 4 chạy thay chỗ **MOTION**, nên cứ chọn MOTION.
 
-**3.7. Kiểm tra tệp (nên làm).** Bấm chuột phải vào tệp > Properties, so dòng **Size** với bảng này. Gói 4K phải đúng từng byte:
+Trên TV, bật **Game Mode** và tắt tính năng làm mượt chuyển động (MEMC, Motion Smoothing).
+
+## Bước 6. Kiểm tra
+
+Bật **FPS Counter** trong FGNG Settings: **R** là khung hình của game, **T** là khung hình lên màn hình. Đúng thì R khoảng 30 và
+T khoảng 60. Mới vào game phải chờ khoảng nửa phút.
+
+Muốn chắc LSFG 4 đang chạy, dùng FTP mở `/data/ps5-fg-ng/status.txt`, tìm dòng `lsfg4=`. Ghi `state 3` là đang chạy.
+
+## Gặp lỗi
+
+| Hiện tượng | Cách xử lý |
+| --- | --- |
+| Gửi `.elf` xong không hiện gì | Kiểm tra IP, cổng 9021 và jailbreak, rồi gửi lại. |
+| Báo game đang chạy sẵn | Đóng hẳn game rồi mở lại, không cần gửi lại `.elf`. |
+| Vào game không có FGNG Settings | Kiểm tra ShadowMount+, đóng hẳn game rồi mở lại. |
+| R tụt dưới 30, hình khựng | PS5 thường, Slim: hạ Launch Render Size xuống 1080p; đã 1080p thì đổi Generator sang FSR3. PS5 Pro: dùng gói 33 %, hoặc Upscaler PSSR 35 %. |
+| Trang tạo gói không nhận `Lossless.dll` | Sai phiên bản. Cập nhật Lossless Scaling trong Steam lên 3.3.0.0. |
+| `lsfg4=` ghi `why 1` | Không thấy tệp. Kiểm tra lại tên và thư mục ở bước 3. |
+| `why 4`, `why 5` | Tệp hỏng. Tải và chép lại. |
+| `why 6` | Gói khác độ phân giải PS5 đang xuất. Tạo lại gói. |
+| `why 9` | Thiếu bộ nhớ. Tạo gói có Flow scale thấp hơn. |
+| Menu vỡ hình | Tắt HDR trên PS5. |
+| Chữ, bản đồ nhỏ bị nhoè khi xoay camera | LSFG 4 không tách riêng giao diện game. Đổi Generator sang FSR3 để so. |
+
+Khi `lsfg4=` báo lỗi, game vẫn chạy và FGNG dùng MOTION thường thay thế. Vẫn không được thì gửi kèm
+`/data/ps5-fg-ng/report.zip` khi hỏi. Trong đó không có tên tài khoản hay địa chỉ IP.
+
+## Câu hỏi thường gặp
+
+**Flow scale để 50 % luôn được không?** PS5 Pro thì được. PS5 thường và Slim nên để 25 %.
+
+**Đổi mức Flow scale thế nào?** Trên trang tạo gói, kéo mức mới rồi tải lại. Đóng game, chép đè `lsfg4.ngp`, mở lại game.
+
+**TV 120 Hz thì sao không để 40 to 120?** Chế độ này cần game giữ được 40 FPS. Trên PS5 Pro với PSSR 50 % và đồ hoạ PS5 Pro, game chỉ
+đạt trung bình khoảng 34 FPS nên hình không đều. Muốn thử thì để Upscaler và Graphics là Auto, và nên có TV hỗ trợ VRR.
+
+**Muốn nét hơn trên PS5 thường, Slim?** Tăng Launch Render Size lên 1116p, 1188p, 1260p, mỗi lần một mức, miễn là R vẫn giữ khoảng
+30. Đừng để As shipped với bản LSFG 4: tác giả gốc đo game chỉ còn 24 đến 26 FPS ở 1440p.
+
+**Không dùng LSFG 4 thì chỉnh gì?** Vẫn theo bảng trên, bỏ qua Flow scale. PS5 thường và Slim có thể thử Launch Render Size =
+As shipped trước, tụt FPS thì hạ dần. Bù lại, chữ trên màn hình nét hơn so với LSFG 4.
+
+**Chia sẻ file cài đặt được không?** Được. Chép `/data/ps5-fg-ng/settings.txt` cho người dùng **cùng loại máy**. Đừng gửi `web.txt` và
+`web-key.txt`, vì trong đó có mã đổi cài đặt.
+
+**Chỉnh bằng điện thoại thế nào?** Bấm tạm dừng, quét mã QR ở góc dưới bên phải TV. Trang báo **Read only** thì nhập mã 6 số nằm dưới
+mã QR.
+
+**Gỡ thế nào?** Chỉ bỏ LSFG 4: xoá `/data/ps5-fg-ng/lsfg4.ngp`. Bỏ hẳn: bỏ `.elf` khỏi autoload, khởi động lại PS5, rồi xoá thư mục
+`/data/ps5-fg-ng`. FGNG không sửa tệp game nào trên ổ đĩa.
+
+**Cho bạn bè xin `lsfg4.ngp` được không?** Không. Lossless Scaling là phần mềm trả phí và `lsfg4.ngp` được tạo từ nó. Hãy gửi bạn bè trang
+này để họ tự tạo.
+
+<details>
+<summary>Kiểm tra gói 4K có đúng từng byte không</summary>
+
+Mở PowerShell trong thư mục chứa tệp, chạy `Get-FileHash .\lsfg4.ngp`, rồi so với bảng:
 
 | Gói 4K | Kích thước | SHA-256 bắt đầu bằng |
 | --- | --- | --- |
@@ -92,149 +147,4 @@ Tên tệp phải đúng là `lsfg4.ngp`. Nếu trình duyệt lưu thành `lsfg
 | 33 % | 429.580 byte | `2208c528f2a3ac5a` |
 | 50 % | 434.172 byte | `7c1cb46ecbb12c69` |
 
-Gói 25 % và 33 % dài bằng nhau, chỉ SHA-256 phân biệt được. Cách xem: mở PowerShell trong thư mục chứa tệp, chạy `Get-FileHash .\lsfg4.ngp`.
-
-**Muốn đổi mức khác?** Trang vẫn đang mở thì chỉ cần kéo Flow scale rồi tải lại, không phải thả `Lossless.dll` lần nữa. Các gói
-đều trùng tên, nên để mỗi mức trong một thư mục riêng, ví dụ `4K-25\lsfg4.ngp` và `4K-33\lsfg4.ngp`.
-
-**Trang báo lỗi:**
-
-| Dòng báo | Nghĩa là |
-| --- | --- |
-| `This is not a Windows DLL` | Chọn nhầm tệp, hoặc tệp tải về bị hỏng. |
-| `This file has none of the frame generation shaders` | Đây không phải `Lossless.dll` có LSFG 4.0. |
-| `This Lossless.dll is not the build the builder was made for` | Sai phiên bản. Cần 3.3.0.0, cập nhật Lossless Scaling trong Steam. |
-| `a part of the page did not load` | Mạng chập chờn. Tải lại trang bằng Ctrl + F5. |
-| `The pack came out DIFFERENT` | Gói không khớp bản chuẩn. Đừng dùng, tải lại trang và làm lại. |
-
-## Bước 4. Chép `lsfg4.ngp` vào PS5
-
-1. **Đóng hẳn game.**
-2. Bật FTP trên PS5. Mở FileZilla, nhập:
-   - Host: `192.168.1.50`
-   - Port: `2121` (công cụ jailbreak của bạn có thể dùng cổng khác, xem thông báo của nó)
-   - Username và Password: để trống
-3. Bên phía PS5, vào thư mục `/data/ps5-fg-ng`. Chưa có thì tạo mới, đúng tên này.
-4. Kéo `lsfg4.ngp` vào đó. Đường dẫn cuối cùng phải là:
-
-   ```
-   /data/ps5-fg-ng/lsfg4.ngp
-   ```
-5. So kích thước tệp trên PS5 với tệp trên máy tính. Hai số phải bằng nhau; lệch là chép hỏng, hãy chép lại.
-
-Không quen dùng FileZilla thì mở Command Prompt ở thư mục chứa tệp và chạy lệnh này:
-
-```
-curl -T lsfg4.ngp "ftp://192.168.1.50:2121/data/ps5-fg-ng/lsfg4.ngp"
-```
-
-## Bước 5. Gửi tệp `.elf`
-
-1. Kiểm tra ShadowMount+ đã chạy và game đang đóng.
-2. Gửi tệp `.elf` lên IP của PS5, cổng **9021**, bằng phần mềm gửi payload bạn hay dùng.
-3. Màn hình hiện **"FrameGen NextGeneration … is ready. Fixed by PSVIETHOA"** là được.
-4. Mở game.
-
-Khởi động lại PS5 thì phải gửi lại tệp `.elf`. Muốn tự động, cho tệp vào mục autoload của trình quản lý payload, xếp sau ShadowMount+. `lsfg4.ngp` chỉ cần chép một lần.
-
-> Trang tạo gói ghi tên tệp của bản gốc là `ps5-fg-ng-1.0.0-lsfg4.elf`. Bạn gửi tệp có chữ **psvh1** thay cho tệp đó.
-
-## Bước 6. Chỉnh trong game
-
-Bấm tạm dừng > **Settings** > **FGNG Settings**. Để **Preset = Auto** trước, rồi chỉ đổi các mục trong bảng của máy bạn. Mục
-không có trong bảng thì để nguyên.
-
-### PS5 Slim và PS5 thường
-
-| Mục | Khuyên dùng | Nét hơn | TV 120 Hz có VRR |
-| --- | --- | --- | --- |
-| Flow scale của gói | 25 % | 25 % | 25 % |
-| Frame Rates | **30 to 60** | 30 to 60 | 40 to 120 |
-| Generator | **MOTION** | MOTION | MOTION |
-| Launch Render Size | **1080p** | 1188p, ổn thì lên 1260p | 1080p |
-| Đã chạy thử | **Có**, trên Slim: giữ 30 → 60, không khựng | Chưa thử đúng mức này | Tác giả gốc đã thử, với gói 50 % |
-
-Đừng để **As shipped** với bản LSFG 4 trên các máy này: tác giả gốc đo ở 1440p với gói 50 %, game chỉ còn 24 đến 26 FPS.
-
-### PS5 Pro
-
-| Mục | TV 120 Hz | TV 60 Hz | Nhẹ máy nhất |
-| --- | --- | --- | --- |
-| Flow scale của gói | 50 %, tụt FPS thì 33 % | 50 % | không dùng gói |
-| Frame Rates | **40 to 120** | 30 to 60 | 40 to 120 |
-| Generator | **MOTION** | MOTION | FSR3 |
-| Upscaler (PS5 Pro) | **Auto**, tự là PSSR 35 % | Auto, tự là PSSR của game | Auto |
-| Graphics (PS5 Pro) | **Auto**, tự là mức PS5 | Auto, tự là mức PS5 Pro | Auto |
-| Launch Render Size | **As shipped** | As shipped | As shipped |
-| Đã chạy thử | Tác giả gốc: hơn một giờ, game đạt 34 đến 38 FPS nên TV nên có VRR | Tác giả gốc, bật HDR: thỉnh thoảng giật, menu vỡ hình | Chưa thử đúng bộ này |
-
-Bản psvh1 chưa chạy thử trên PS5 Pro, nên bảng này dựa trên số đo của tác giả gốc và các preset có sẵn. Bạn nào chạy rồi
-thì báo kết quả giúp nhé.
-
-### Không dùng LSFG 4
-
-Hai bản có danh sách cài đặt giống hệt nhau, nên các bảng trên vẫn dùng được, trừ dòng Flow scale. **Generator = MOTION** lúc
-này là MOTION của FGNG. Có hai điểm khác:
-
-- **Launch Render Size** trên Slim và PS5 thường: thử **As shipped** trước cho nét. Số R không giữ được 30 thì hạ xuống 1260p,
-  1188p, 1116p rồi 1080p.
-- **UI Masks = On** có tác dụng, chữ và bản đồ nhỏ trên màn hình nét hơn khi dùng LSFG 4.
-
-File `settings.txt` của người dùng LSFG 4 cũng chép sang được. Gửi nhầm bản `lsfg4` mà chưa có gói thì FGNG tự chạy MOTION.
-
-### Các mục khác, cho cả hai máy
-
-| Mục | Nên để | Ghi chú |
-| --- | --- | --- |
-| UI Masks | On | Giữ chữ trên màn hình nét khi dùng MOTION và FSR3 thường. LSFG 4 không dùng mục này. |
-| HDR Output | Found by itself | Menu vỡ hình thì tắt HDR trong cài đặt của PS5. |
-| Sharpening | 0 | Thích nét hơn thì thử 40. |
-| Anti-Lag | Off, bật nếu thấy trễ tay cầm | Giảm khoảng 11 ms trên PS5 thường, đo với FSR3. |
-| Frame Queue | 2 | Để 1 thì ít trễ hơn nhưng dễ lặp hình. |
-| FPS Counter | Frame rates lúc chỉnh, xong thì Off | R là khung hình của game, T là khung hình lên màn hình. |
-
-**Cách tự dò mức hợp máy:** bật FPS Counter, lái xe trong thành phố vài phút. Số **R** phải giữ sát 30 (hoặc 40 với 40 to 120).
-Giữ được thì tăng Launch Render Size một mức. Tụt thì hạ một mức, hoặc dùng gói có Flow scale thấp hơn.
-
-- Với bản LSFG 4, để **Generator = MOTION** thì LSFG 4 mới chạy. FSR3 vẫn là FSR3.
-- Không có mục nào tên "LSFG" hay "Lossless". Bản LSFG 4 thay chỗ MOTION, nên cứ chọn **MOTION**.
-- Dòng có chữ **Next start** chỉ có tác dụng sau khi đóng và mở lại game.
-- Chỉnh bằng điện thoại: bấm tạm dừng, quét mã QR ở góc dưới bên phải màn hình TV. Nếu trang báo **Read only**, nhập mã 6 số hiện dưới mã QR rồi bấm **Unlock**.
-
-## Bước 7. Kiểm tra LSFG 4 đã chạy chưa
-
-Chơi khoảng một phút, rồi dùng FTP mở tệp `/data/ps5-fg-ng/status.txt` và tìm dòng bắt đầu bằng `lsfg4=`.
-
-`lsfg4=state 3 (on, in MOTION's place)` là **đang chạy**. Nếu game đã đóng, xem tệp `status-prev.txt`.
-
-Thông báo trên màn hình vẫn ghi "MOTION" vì LSFG 4 chạy ở vị trí của MOTION. Đó không phải lỗi.
-
-## Gặp lỗi
-
-| Hiện tượng | Cách xử lý |
-| --- | --- |
-| Trang tạo gói không nhận `Lossless.dll` | Tệp không phải bản 3.3.0.0. Cập nhật Lossless Scaling trong Steam rồi thử lại. |
-| `lsfg4=` ghi `why 1` | Không thấy tệp lúc mở game. Kiểm tra tên và đường dẫn ở bước 4, rồi mở lại game. |
-| `why 4` hoặc `why 5` | Tệp chép bị hỏng. Tải và chép lại. |
-| `why 6` | Gói khác độ phân giải PS5 đang xuất. Tạo lại gói cho đúng. |
-| `why 9` | Game không còn đủ bộ nhớ. Tạo gói có Flow scale thấp hơn. |
-| Cả `status.txt` lẫn `status-prev.txt` không có dòng `lsfg4=` | Bạn đang chạy bản thường, hoặc chưa mở game lần nào. Gửi tệp có đuôi `lsfg4`. |
-| Gửi `.elf` xong không hiện gì | Kiểm tra IP, cổng 9021 và trạng thái jailbreak, rồi gửi lại. |
-| Có thông báo nhưng vào game không có FGNG | Kiểm tra ShadowMount+, đóng hẳn game rồi mở lại. |
-| Mất khoảng nửa phút đầu mới mượt | Bình thường. Nếu ps5debug đang chạy, FGNG chờ thêm 25 giây. |
-| Menu vỡ hình hoặc giật | Thử tắt HDR trên PS5. |
-| Hình không đều ở 40 to 120 | Game tụt dưới 40 FPS trên màn hình không có VRR. Chuyển về 30 to 60. |
-| Bị chồng hình ở bản đồ, chữ trên màn hình | LSFG 4 không tách riêng giao diện game. Chuyển Generator sang FSR3 nếu thấy khó chịu. |
-
-Khi `lsfg4=` báo lỗi, game vẫn chạy và FGNG dùng MOTION thay thế.
-
-Vẫn không được thì gửi kèm tệp `/data/ps5-fg-ng/report.zip`. Trong đó không có tên tài khoản hay địa chỉ IP.
-
-## Gỡ bỏ
-
-- **Chỉ bỏ LSFG 4:** xoá `/data/ps5-fg-ng/lsfg4.ngp` rồi mở lại game.
-- **Bỏ hẳn FGNG:** bỏ tệp `.elf` khỏi autoload, khởi động lại PS5, rồi xoá thư mục `/data/ps5-fg-ng`. FGNG không sửa tệp game nào trên ổ đĩa.
-
-## Đừng chia sẻ `Lossless.dll` và `lsfg4.ngp`
-
-Lossless Scaling là phần mềm trả phí, và `lsfg4.ngp` được tạo từ nó. Đăng hai tệp này lên mạng là vi phạm bản quyền. Hãy gửi bạn bè trang hướng dẫn này để họ tự tạo từ bản của mình.
+</details>

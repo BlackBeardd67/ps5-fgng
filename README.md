@@ -70,7 +70,7 @@ Send the file again after the console restarts. **Updating**, also from the offi
 file; your settings are kept. **Coming from ps5-mvfg:** take it out of your autoload and restart the console first.
 
 On a base PS5 or Slim, start with **30 to 60** and **Launch Render Size 1080p**, then raise the size step by step. On a Pro,
-**Auto** is a good start: 40 to 120 with PSSR 35 % on a 120 Hz screen.
+for 4K at 60 FPS: **30 to 60**, **PSSR 50 %** and **Graphics PS5 Pro**.
 
 ## Lossless Scaling (LSFG 4.0)
 
@@ -78,7 +78,7 @@ FGNG ships nothing of Lossless Scaling. You make one file, `lsfg4.ngp`, from you
 goes on the console.
 
 1. Open the [pack builder](https://swordpdf.github.io/ps5-fgng/builder/) on a PC. It works in the browser and uploads nothing.
-2. Choose the resolution your PS5 sends to the screen, and a **flow scale**: 25 % is the lightest.
+2. Choose the resolution your PS5 sends to the screen, and a **flow scale**: 25 % on a base PS5 or Slim, 50 % on a Pro.
 3. Drop in `Lossless.dll` 3.3.0.0 (Steam: Manage > Browse local files) and download `lsfg4.ngp`.
 4. Close the game and copy the file by FTP to `/data/ps5-fg-ng/lsfg4.ngp`.
 5. Send the **lsfg4** `.elf` and set **Generator** to **MOTION**: LSFG 4.0 runs in its place.
