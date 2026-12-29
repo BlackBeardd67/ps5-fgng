@@ -88,6 +88,8 @@ struct ng_launch_result {
     unsigned waited_ms;         /* from the game's process being there to the hook being in */
     int unlock;                 /* the game's frame limit: 0 = not asked, 1 = lifted, -1 = its places are not as expected,
                                  * 2 = its frame step alone lifted while the game runs (ng_inject_limit_live) */
+    int repack_limit;           /* places of the frame limit a repacked program came with changed and that got the game's
+                                 * shipped bytes for this start (0 = none: the game as shipped, or left as it came) */
     unsigned step_relifts;      /* with unlock 2: the game put its own frame step back, NG's written again
                                  * (ng_inject_limit_hold) */
     int limit_back;             /* lifted, and the screen gave no 120 Hz: 1 = the game's own limit is back (the profile's
@@ -211,6 +213,8 @@ void ng_inject_image_out(pid_t pid, long long start);
  * none); when a process started (-1 =
  * no such process); other processes by name, their first 16 characters (ended with end_them); this loader's name */
 pid_t ng_inject_game(void);
+/* the running game's title as the system names it (one of its profile's title_ids), "" while no game was found */
+const char *ng_inject_title(void);
 /* 1 = this process is gone, or on its way out (a zombie, or exiting), as every access into the game asks it */
 int ng_inject_gone(pid_t pid);
 long long ng_inject_proc_start(pid_t pid);

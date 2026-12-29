@@ -102,6 +102,143 @@ static inline int ng_launch_undo(const struct ng_game *game, ng_undo_wr wr, pid_
     return failed;
 }
 
+/* --- the frame limit of a copy as it came (loader/inject.c, the launch stop) --- */
+
+/* only no-operations in b[0 .. n): the encodings the assemblers' manuals list, 1 to 8 bytes long */
+static inline int ng_only_nops(const uint8_t *b, uint32_t n)
+{
+    static const uint8_t nop[8][8] = {
+        { 0x90 }, { 0x66, 0x90 }, { 0x0f, 0x1f, 0x00 }, { 0x0f, 0x1f, 0x40, 0x00 }, { 0x0f, 0x1f, 0x44, 0x00, 0x00 },
+        { 0x66, 0x0f, 0x1f, 0x44, 0x00, 0x00 }, { 0x0f, 0x1f, 0x80 }, { 0x0f, 0x1f, 0x84 },
+    };
+    while (n) {
+        uint32_t k = 0;
+        for (uint32_t len = n < 8 ? n : 8; len && !k; len--)
+            k = !memcmp(b, nop[len - 1], len) ? len : 0;
+        if (!k)
+            return 0;
+        b += k, n -= k;
+    }
+    return 1;
+}
+
+/* The limiter's place p as a repack made it a constant. A load into eax: mov eax, imm32 or xor eax, eax, then nothing but
+ * no-operations. The flip rate (shipped code of 12 or 13 bytes that ends in cmovb esi): mov esi, 0 .. 3, the shipped
+ * code's own xor of the register the game uses as 0 after it, then nothing but no-operations */
+static inline int ng_limit_constant(const struct ng_limiter *p, const uint8_t *b)
+{
+    const uint32_t n = p->bytes;
+    if (n >= 12) {
+        const uint8_t *zero = p->was + (n - 10); /* 45 31 xx: after mov esi, of 2 or 3 bytes */
+        return b[0] == 0xbe && b[1] <= 3 && !b[2] && !b[3] && !b[4] && !memcmp(b + 5, zero, 3) && ng_only_nops(b + 8, n - 8);
+    }
+    if (n >= 5 && b[0] == 0xb8)
+        return ng_only_nops(b + 5, n - 5);
+    return n >= 2 && (b[0] == 0x31 || b[0] == 0x33) && b[1] == 0xc0 && ng_only_nops(b + 2, n - 2);
+}
+
+/* What place `p` of the profile's unlock[] holds in this copy: 0 the game's shipped bytes, 1 lifted, -1 neither. Lifted
+ * is NG's own `now`; for a write of the frame step also any no-operations; and for the step itself (step 1) also another
+ * float below the shipped one, as a repack for 60 FPS may have (1/60 s): shorter than the game's own, and not below NG's
+ * own 1/3000 s (a smaller one is no frame step) */
+static inline int ng_limit_holds(const struct ng_patch *p, int step, const uint8_t have[8])
+{
+    if (!memcmp(have, p->was, p->bytes))
+        return 0;
+    if (!memcmp(have, p->now, p->bytes) || (!step && ng_only_nops(have, p->bytes)))
+        return 1;
+    if (step && p->bytes == 4) {
+        float now, was, least;
+        memcpy(&now, have, 4);
+        memcpy(&was, p->was, 4);
+        memcpy(&least, p->now, 4);
+        if (now > least && now < was)
+            return 1;
+    }
+    return -1;
+}
+
+/* one place of the frame limit in the launch stop: what it held, and what goes in (send 0: nothing) */
+struct ng_limit_place {
+    uint32_t at, bytes;
+    uint8_t had[16], put[16];
+    int send;
+};
+#define NG_LIMIT_PLACES (4u + NG_RELIMITS)
+
+struct ng_limit_plan {
+    struct ng_limit_place place[NG_LIMIT_PLACES];
+    int n;           /* places of unlock[] and relimit[] */
+    int known;       /* 1 = every place of unlock[] holds bytes NG knows (shipped or lifted) */
+    int came_lifted; /* places of unlock[] this copy came with lifted */
+    int came_limiter; /* places of relimit[] this copy came with as a constant */
+    int sends;       /* places that get a write */
+    int repack;      /* of them, places a repack changed and that get the game's shipped bytes */
+};
+
+/* What the launch writes into the frame limit. lift: a mode above 30 FPS or Unlocked. A copy as shipped: lifted when
+ * `lift`, else nothing is written. A repack that came lifted: with `lift` it is as NG wants it (only bytes that differ
+ * from NG's own are written), without it the game's shipped bytes go back, as 30 to 60 adds its frames to a game that
+ * runs at 30 FPS. All of unlock[] or none of it. relimit[]: a constant goes back to the shipped instruction in every
+ * mode, as NG's modes were made with it; anything else there is left alone */
+static inline void ng_limit_plan(struct ng_limit_plan *l, const struct ng_game *game, ng_undo_rd rd, pid_t pid,
+                                 uint64_t base, int lift)
+{
+    memset(l, 0, sizeof *l);
+    l->known = 1;
+    int unlocks = 0;
+    for (; unlocks < 4 && game->unlock[unlocks].at; unlocks++) {
+        const struct ng_patch *p = &game->unlock[unlocks];
+        struct ng_limit_place *q = &l->place[l->n++];
+        q->at = p->at, q->bytes = p->bytes;
+        const int holds = rd(pid, base + p->at, q->had, p->bytes) != 0
+                              ? -1
+                              : ng_limit_holds(p, game->unlock_data && p->at == game->unlock_data, q->had);
+        l->known = l->known && holds >= 0;
+        l->came_lifted += holds == 1;
+        memcpy(q->put, lift ? p->now : p->was, p->bytes);
+    }
+    l->known = l->known && unlocks;
+    for (int i = 0; i < unlocks; i++) {
+        struct ng_limit_place *q = &l->place[i];
+        q->send = l->known && (lift || l->came_lifted) && memcmp(q->had, q->put, q->bytes) != 0;
+        l->sends += q->send;
+        l->repack += q->send && !lift;
+    }
+    for (unsigned i = 0; i < NG_RELIMITS && game->relimit[i].at; i++) {
+        const struct ng_limiter *p = &game->relimit[i];
+        struct ng_limit_place *q = &l->place[l->n++];
+        q->at = p->at, q->bytes = p->bytes;
+        memcpy(q->put, p->was, p->bytes);
+        q->send = rd(pid, base + p->at, q->had, p->bytes) == 0 && ng_limit_constant(p, q->had);
+        l->came_limiter += q->send;
+        l->sends += q->send;
+        l->repack += q->send;
+    }
+}
+
+/* the plan's writes, in order, up to the first that fails; *tried: the places looked at so far, the failed one included.
+ * 1 = all in */
+static inline int ng_limit_write(const struct ng_limit_plan *l, ng_undo_wr wr, pid_t pid, uint64_t base, int *tried)
+{
+    for (*tried = 0; *tried < l->n;) {
+        const struct ng_limit_place *q = &l->place[(*tried)++];
+        if (q->send && wr(pid, base + q->at, q->put, q->bytes) != 0)
+            return 0;
+    }
+    return 1;
+}
+
+/* the plan's first `tried` places put back to what this copy held before (its own bytes, not the profile's: a repack's
+ * stay a repack's). Returns the writes that failed */
+static inline int ng_limit_undo(const struct ng_limit_plan *l, int tried, ng_undo_wr wr, pid_t pid, uint64_t base)
+{
+    int failed = 0;
+    for (int i = tried; i-- > 0;)
+        failed += l->place[i].send && wr(pid, base + l->place[i].at, l->place[i].had, l->place[i].bytes) != 0;
+    return failed;
+}
+
 /* The flip slot may point at the stub, its core not wanted (loader/inject.c's probe, the game held): the stub must
  * only pass the game's flips on. The state STOPPED, written again until a write or a read says it is there; else the
  * stop request, which the stub honours in any state (core/stub.c: with nothing loaded it only says STOPPED). 1 = the

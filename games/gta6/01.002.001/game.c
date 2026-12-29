@@ -1,15 +1,15 @@
-/* games/gta6/game.c - game profile: Grand Theft Auto VI (PS5).
+/* games/gta6/01.002.001/game.c - game profile: Grand Theft Auto VI (PS5).
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * The addresses are those ps5-mvfg V0.10 uses for the same game version, and the padding pieces of other mods
  * are the ones it lists (VI-Patch). NG checks each place before it writes: the stub bytes, the slot the stub
  * jumps through, the padding and the data must look as expected, or the loader stops and says which did not.
  */
-#include "../../common/ng_game.h"
+#include "../../../common/ng_game.h"
 
 const struct ng_game ng_game_gta6 = {
     .name = "Grand Theft Auto VI",
-    .title_id = "PPSA38500",
+    .title_ids = { "PPSA38500" },
     .version = "01.002.001",
 
     .flip_stub = 0x8f69210,
@@ -25,7 +25,7 @@ const struct ng_game ng_game_gta6 = {
     .register_stub = 0x8f678e0,
     .register_slot = 0xa3eaa28,
     .display_bytes = 33423360, /* 3840 x 2176 x 4 */
-    .pro_check = 0x8f67550, /* PSSR's availability check (games/gta6/patches.c PSSR_CHECK) */
+    .pro_check = 0x8f67550, /* PSSR's availability check (games/gta6/01.002.001/patches.c PSSR_CHECK) */
 
     /* 6236 MiB, lowered by 1 GiB: the places and the value ps5-mvfg uses ("GPU memory -1 GiB"), proven there.
      * NG takes 128 MiB now; a smaller cut is to be tried once the rest runs */
@@ -126,6 +126,15 @@ const struct ng_game ng_game_gta6 = {
         { 0x03f73ef3, 8, { 0xc5, 0xfa, 0x11, 0x05, 0xa5, 0x75, 0xc3, 0x06 }, { 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90 } },
         { 0x0abab4a0, 4, { 0x89, 0x88, 0x08, 0x3d }, { 0x3e, 0xc3, 0xae, 0x39 } },
     },
+    .relimit = { /* a repack seen: xor eax, eax (0, no limit) at the first two */
+        { 0x03f73e51, 6, { 0x8b, 0x83, 0x1c, 0x0e, 0x00, 0x00 } },       /* mov eax, [rbx + 0xe1c] */
+        { 0x040d2be1, 7, { 0x41, 0x8b, 0x86, 0x04, 0x02, 0x00, 0x00 } }, /* mov eax, [r14 + 0x204] */
+        /* the flip rate = the interval - 1, not below 0: mov esi, [the interval]; xor r, r; sub esi, 1; cmovb esi, r. A
+         * repack seen: mov esi, 0 (or 2) and the xor */
+        { 0x044a3300, 12, { 0x89, 0xde, 0x45, 0x31, 0xf6, 0x83, 0xee, 0x01, 0x41, 0x0f, 0x42, 0xf6 } },
+        { 0x0851c8a8, 12, { 0x89, 0xde, 0x45, 0x31, 0xf6, 0x83, 0xee, 0x01, 0x41, 0x0f, 0x42, 0xf6 } },
+        { 0x08522321, 13, { 0x44, 0x89, 0xf6, 0x45, 0x31, 0xff, 0x83, 0xee, 0x01, 0x41, 0x0f, 0x42, 0xf7 } },
+    },
     /* the frame step (1/30 s as shipped) is game data: the game's time step function reads it at each frame
      * (0x113f246, 0x113f4d9, 0x113f7c4, 0x113f80e, and through its address taken at 0x113f41a, read at 0x113f437)
      * and only the two writes above, taken out, change it */
@@ -172,7 +181,7 @@ const struct ng_game ng_game_gta6 = {
 
     /* ps5-mvfg: its launch hook's block and its module's block, by their magics (native/m2r/reg_shared.h REG_MAGIC
      * "PS5FmReg", native/m3b2/alloc_shared.h A_MAGIC "PS5FM32a"); VI-Patch: its settings tab's context and row table
-     * (games/gta6/gametab_vipatch.py VIPATCH_TAB ctx, rowtab), any value. ps5-mvfg first: its magics are exact */
+     * (games/gta6/01.002.001/gametab_vipatch.py VIPATCH_TAB ctx, rowtab), any value. ps5-mvfg first: its magics are exact */
     .marks = {
         { "ps5-mvfg (its launch hook)", 0xe7c6000, 0x6765526d46355350ull },
         { "ps5-mvfg (its frame generation)", 0xe7c7000, 0x6132334d46355350ull },

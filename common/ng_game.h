@@ -13,9 +13,14 @@ struct ng_range {
     uint32_t at, bytes;
 };
 
+/* the titles one profile serves at most: the same program under several title ids (PPSA38500 and PPSA01547 at 01.003.001) */
+#define NG_GAME_TITLES 4
+
 struct ng_game {
     const char *name;      /* for people */
-    const char *title_id;  /* how the system names the game, for example "PPSA38500" */
+    /* how the system names the game, for example "PPSA38500": every title whose program at `version` is this one
+     * (byte for byte in code and data; their packages differ only in the signed header). NULL ends the list */
+    const char *title_ids[NG_GAME_TITLES];
     const char *version;   /* the game version these addresses belong to */
 
     /* the game's import of its flip function: a 6-byte "jmp through slot" stub, and the slot */
@@ -114,6 +119,17 @@ struct ng_game {
         uint32_t at, bytes;
         uint8_t was[8], now[8];
     } unlock[4];
+    /* More places of the game's frame limiter, which NG leaves as shipped in every mode but which a repacked program (a
+     * backport with "60 FPS", "full refresh" or "unlock FPS" in its eboot) comes with changed: a load of the settings'
+     * frame rate into eax, and the flip rate (the interval - 1) into esi, each made a constant by the repack. With the
+     * flip rate forced to 0 and the game's own frame step back, each frame of a 60 Hz screen would move the game 1/30 s:
+     * it would run fast. `was` is the game's shipped code. Only a place that holds such a constant (loader/undo.h
+     * ng_limit_constant) is written, back to `was`, in the launch stop (loader/inject.c). at = 0 ends the list */
+#define NG_RELIMITS 6u
+    struct ng_limiter {
+        uint32_t at, bytes;
+        uint8_t was[16];
+    } relimit[NG_RELIMITS];
     /* the place of `unlock` that is data the game reads at each frame, whose own writes the other places take out:
      * written back to `was` while the game runs, it gives the game its own frame limit again (a 120 Hz mode on a
      * screen without 120 Hz, loader/inject.c). 0 = none */
@@ -161,5 +177,18 @@ struct ng_game {
 
 extern const struct ng_game *const ng_games[];
 extern const unsigned ng_game_count;
+
+/* 1 when `title` (the system's name of the running game) is one of the profile's titles */
+static inline int ng_game_has_title(const struct ng_game *g, const char *title)
+{
+    for (unsigned k = 0; g && title && k < NG_GAME_TITLES && g->title_ids[k]; k++) {
+        const char *a = g->title_ids[k], *b = title;
+        while (*a && *a == *b)
+            a++, b++;
+        if (!*a && !*b)
+            return 1;
+    }
+    return 0;
+}
 
 #endif

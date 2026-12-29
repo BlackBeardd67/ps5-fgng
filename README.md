@@ -20,6 +20,15 @@
   <a href="docs/REFERENCE.md"><b>Reference</b></a>
 </p>
 
+<p align="center"><a href="https://psviethoa.com"><img src="docs/readme/psvh.svg" alt="PSVIETHOA" width="150"></a><br><b>Fixed by PSVIETHOA</b></p>
+
+> [!NOTE]
+> **This is a fork, fixed by [PSVIETHOA](https://psviethoa.com).** FGNG 1.0.0-psvh1 adds firmware 14.42, the game's 01.003.001
+> beside 01.002.001, and repacked and translated copies.
+> What changed, how to use it, and what has not run on a console yet: **[docs/PSVIETHOA.md](docs/PSVIETHOA.md)**
+> (English, Tiếng Việt). Its files: [this fork's releases](https://github.com/thanhsondev/ps5-fgng/releases); the
+> downloads below are the official ones. FGNG itself is by bsk193 and Sword: [Swordpdf/ps5-fgng](https://github.com/Swordpdf/ps5-fgng).
+
 ## Highlights
 
 | Feature | What you get |
@@ -52,7 +61,8 @@ Send one of the two ELF files, not both. Get them from the **[latest release](ht
 
 ## Getting started
 
-You need a jailbroken PS5 or PS5 Pro with an ELF loader on port 9021, and the game at version 01.002.001.
+You need a jailbroken PS5 or PS5 Pro with an ELF loader on port 9021, and the game at version 01.002.001 (PPSA38500)
+or 01.003.001 (PPSA01547 or PPSA38500).
 
 1. Close the game and send the `.elf` to port 9021, or put it in your payload manager's autoload.
 2. Start the game. FGNG goes in at every start, and its logo shows after the loading screens.
@@ -94,6 +104,10 @@ FGNG is written by [bsk193](https://github.com/bsk193) and [Sword](https://githu
 VibePorter's exact UI masks are carried here. FSR 3.1 comes from the AMD FidelityFX SDK (MIT). The game patches and
 their authors, and VI-Patch (ZiZc3), the method of the menu tab: [reference, Credits](docs/REFERENCE.md#credits).
 FGNG contains nothing of Lossless Scaling.
+
+This fork: PSVIETHOA. The profiles of 01.003.001 are jamesst20's
+([PR #281](https://github.com/Swordpdf/ps5-fgng/pull/281)). The settings page's design pass used the
+[unslop](https://github.com/heydamir/unslop) skill by Damir Sokolovsky (CC BY 4.0).
 
 ## License
 

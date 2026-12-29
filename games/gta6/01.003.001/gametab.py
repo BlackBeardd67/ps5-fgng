@@ -1,12 +1,19 @@
-"""games/gta6/gametab.py - where FGNG's rows of the game's Settings menu live in GTA VI 01.002.001 (tools/gen_gametab.py).
+"""games/gta6/01.003.001/gametab.py - where FGNG's rows of the game's Settings menu live in GTA VI 01.003.001 (PPSA01547, PPSA38500)
+(tools/gen_gametab.py).
+
+PORTED from games/gta6/01.002.001/gametab.py (01.002.001), 2026-12-20: the values are 01.003.001's; the explanations are the
+01.002.001 file's and name 01.002.001's addresses. Each place was found again by
+the code that uses it (data), its callers (functions), or the same instructions (code), and every byte proof
+(IMG_QUAD_BYTES, IMG_MAKER_BYTES, the sites) is the new game's, equal to the old one but for RIP / rel32 fields.
+The option lists (BORROWED_LISTS) are the console probe's of 01.002.001: their ids and keys were checked again as bytes
+in 01.003.001's eboot and data (no use found); the probe itself was not run again.
 
 NG's own choices, and what NG's own reading of the game's code (a memory dump of 01.002.001, read only) showed.
 Every place is checked all zero at each start before anything is written (loader/gametab.c); the code's place in
 the code padding is found at each start (loader/place.c), clear of NG's own pieces and of other mods' places.
 """
 
-TITLE_ID = "PPSA38500"
-VERSION = "01.002.001"
+# the titles and the version are the game profile's (game.c, ng_game_<SYMBOL or the folder>)
 
 # read only for the game: the tail of the segment that ends before 0x9EC96D0, zero to its page end 0x9ECC000 (zero
 # in the dump and read zero on the console). Not 0x9EC9F00..0x9EC9F0F, words VI-Patch's view cave reads (ps5-mvfg's XML
@@ -16,17 +23,27 @@ VERSION = "01.002.001"
 # 0x9ECB800..0x9ECBAF0 (not read on the console).
 # VI-Patch's "Unlock hidden settings" keeps its own tab here too; it and NG cannot run together (NG's shared block), so
 # NG stands aside when it sees it (loader/gametab.c)
-DATA = [(0x9EC96D0, 0x9EC9F00), (0x9EC9F10, 0x9ECB800), (0x9ECBAF0, 0x9ECC000)]
+# 01.003.001: the read-only segment's tail is 16 bytes (0x9E27FF0..0x9E28000). NG's read-only data goes into the tail of the
+# RELRO segment instead (.data.rel.ro and the import slots, read-only after the game's start): its last section ends at
+# 0xA349B50 and its page at 0xA34C000. Zero in the dump, no instruction of the game names it and no pointer in the
+# game's data or .bss points into it
+DATA = [(0xA349B50, 0xA34C000)]
 
 # writable: the tail of the game's .bss (it ends at 0xE7C54E8; the last non-zero byte seen is 0xE7C54DB), zero to
 # 0xE7C6000 at the title screen and in the world with the pause menu open; no instruction of the game names it. Not
 # VI-Patch's places (0xE7C5500..0xE7C5518, 0xE7C5600..0xE7C56D0), not ps5-mvfg's block (0xE7C6000..), not NG's
 # shared block (0xE7C7000..)
-BSS = [(0xE7C5520, 0xE7C5600), (0xE7C56D0, 0xE7C6000)]
+# 01.003.001: the .bss ends at 0xE6E1DA8 (zero after it in the dump, no instruction names it). The page 0xE6E2000 is
+# where 01.002.001 kept ps5-mvfg's block free: no ps5-mvfg for 01.003.001 (game.c other_fg_bytes = 0)
+# Not from the first free byte: repacks of 01.003.001 with code of their own (seen: a translation's menu logo) keep that
+# code's few words right behind the .bss, 0xE6E1DC0..0xE6E1DE8. They are zero at the launch stop, so the check there
+# cannot see them; NG's words over them made that code follow NG's data as its pointers. 0x250 bytes stay free for such
+# words, and what the tab needs still fits
+BSS = [(0xE6E2000, 0xE6E3000)]
 
 # code: anywhere in the game's code padding (game.c pad_lo..pad_hi); this is only where the generator makes the
 # bytes, the loader moves them to the place it finds
-CODE_ORIGIN = 0x8F69300
+CODE_ORIGIN = 0x8EC9300
 
 # --- the layout the owner chose: the tab "FGNG Settings", its rows under the section headers of switches.def ---
 TAB_TITLE = "FGNG Settings"
@@ -48,7 +65,7 @@ ROW_ORDER_FIRST = 0x3C8          # counting down: rows show in table order (a se
 # address `back`) in a byte a row, which the loader reads: such a row's line of settings.txt goes behind a #.
 # 0x8D4B090 is also an entry of a table of functions (at 0xA3C05F0; most likely the reset visitor's own, 0xA3C03B0 +
 # 0x240), for members inside a struct a visit walks: NG's rows are in no game struct
-RESET_ASK = dict(back=0x8D4B0BB, name=0xE79938C)
+RESET_ASK = dict(back=0x8CB5B1B, name=0xE6B5AAC)
 # Rows the game never resets (record flag 0x4, tested at 0x52CA0C8 `f6 40 1e 04` and 0x8D4B0D9: Restore Default grey,
 # Restore All leaves them alone; struct ng_gametab_row keep): the Preset, which Restore All is to make the rows follow
 # again, not change (its default is the preset chosen, so the game would write it back and the loader would forget the
@@ -112,7 +129,7 @@ GRAPHICS_TAB_NAME = "fgng_graphics"
 # this structure and its 80 rows off the page. The loader writes it only when the pool is too small for the whole page.
 # The second structure (page word 0xAB99520, section 0x28A43C76) and the 19 rows of section 0x9A46CDB1 stay.
 # Entries: (where, the game's bytes, NG's bytes); the loader writes NG's bytes only where it reads the game's.
-GRAPHICS_OFF = [(0xAB99510, bytes.fromhex("2dca627a"), bytes(4))]
+GRAPHICS_OFF = [(0xAAF004C, bytes.fromhex("2dca627a"), bytes(4))]
 # How many of the game's rows the Graphics page takes, at most. Without the first structure: the 19 rows of section
 # 0x9A46CDB1 and the rows of the second structure. The console probe P4 (work/reports/menu-probes-1.txt) counted 14
 # there; the dump allows at most 12, because two of the 14 are members of a type the member add makes no row for.
@@ -124,7 +141,7 @@ GRAPHICS_MARGIN = 16
 
 # --- the game's row pool, which every row of a settings page is taken from (decoded from the dump, layout read on
 # the console by probes P1 and P2) ---
-POOL_PTR = 0xAFAC7B0             # u64: the pool. It is made at the game's start, after NG's launch stop or before it
+POOL_PTR = 0xAF06340             # u64: the pool. It is made at the game's start, after NG's launch stop or before it
 POOL_ROW_BYTES = 0x90            # pool +0x08: the size of one row
 POOL_MARK = 0x1FFFF              # pool +0x28: the word the pool's maker writes there
 # pool +0x0C: how many rows it holds (the game's config, 80 on the console); +0x10: how many are in use (0 while the
@@ -139,7 +156,7 @@ POOL_MARK = 0x1FFFF              # pool +0x28: the word the pool's maker writes 
 # the same instruction boundary, no flags read after it (0x2BAF359 is mov rax,fs:0), and 3 times the count the first
 # walk set (240 rows for the console's 80; a value of -1 gives 3, never a negative count). A thread stopped before
 # 0x2BAF356 takes the new count, one stopped after it keeps 80: the loader reads the count before it uses it.
-POOL_GROW = [(0x2BAF356, bytes.fromhex("0f45d8"), bytes.fromhex("8d1c5b"))]
+POOL_GROW = [(0x388B276, bytes.fromhex("0f45d8"), bytes.fromhex("8d1c5b"))]
 POOL_GROW_TIMES = 3
 # A row of the pool keeps the value it shows itself (+0x68, read from the member by its class's init, table +0x68:
 # 0x52EAD30, 0x52ECA3E); only the class's refresh (table +0x78: 0x52EAF80, 0x52ECAC0) reads the member again, and the
@@ -273,11 +290,11 @@ LISTS_CTOR_CHECKED = [0x689E28E5]
 # the console's read-only probe of 2026-12-09 (console-probe.md) ---
 # The lookup 0x8CF0D10 (rdx = the dictionary's u64 key, ecx = the texture's u32 hash), its first 9 bytes as the game
 # ships them: push rbp; push rbx; mov r10d,[rip+0x5AA1727] (the store's bucket count). The hook: a jump and 4 nops
-IMG_SITE = (0x8CF0D10, bytes.fromhex("5553448b152717aa05"))
+IMG_SITE = (0x8C5B6F0, bytes.fromhex("5553448b156734a505"))
 IMG_FORM = (0xE9, bytes.fromhex("90909090"))
 # where the piece goes on in the game (the instruction after the 9 bytes), the image maker the game's tail jumps to,
 # the u32 bucket count the third instruction reads
-IMG_BACK, IMG_MAKE, TXD_COUNT = 0x8CF0D19, 0x8CF0E10, 0xE792440
+IMG_BACK, IMG_MAKE, TXD_COUNT = 0x8C5B6F9, 0x8C5B7F0, 0xE6AEB60
 # The pause menu's dictionary (the key that came with the front page on the console), its 260 x 256 texture: the VI
 # (its texels decode to the VI, design-18.md 2.2; its name entry reads "index_options_main", whose joaat is this
 # hash), and the answer of stage 1: one of the six icons of the same dictionary the front page shows
@@ -285,20 +302,20 @@ IMG_KEY, IMG_HASH, IMG_ICON = 0xF12C8D5E71C5119B, 0x8803478E, 0x22160851
 # Read only before stage 2 is armed: the game's tail (the same two instructions the piece makes first, then the
 # texture to rsi, edx 0, r9d 0, the two pops and the jump to the image maker) and the image maker's two places that
 # skip the store's slot reference for r8d = 0x3FFFFF (and r15d,0x3FFFFF; cmp r15d,0x3FFFFF)
-IMG_MAKER_BYTES = [(0x8CF0DF2, bytes.fromhex("89f1c5f9c6c8014889c631d24531c95b5de908000000")),
-                   (0x8CF10EA, bytes.fromhex("4181e7ffff3f00")), (0x8CF1155, bytes.fromhex("4181ffffff3f00"))]
+IMG_MAKER_BYTES = [(0x8C5B7D2, bytes.fromhex("89f1c5f9c6c8014889c631d24531c95b5de908000000")),
+                   (0x8C5BACA, bytes.fromhex("4181e7ffff3f00")), (0x8C5BB35, bytes.fromhex("4181ffffff3f00"))]
 # The texture store as the lookup walks it (0x8CF0D19..0x8CF0DED): u64 entries {u64 key, u32 value, u32 next}, u64
 # buckets of u32 heads, the u32 bucket count; slot = value & 0x3FFFFF (0x3FFFFF none); u64 pool, u32 stride: the
 # dictionary is the u64 at pool + slot * stride. Dictionary: +0x20 u64 the sorted u32 hashes, +0x28 u16 how many, +0x30
 # u64 the texture objects
-TXD = dict(entries=0xE792428, buckets=0xE792438, count=0xE792440, pool=0xE7923E8, stride=0xE7923F0)
+TXD = dict(entries=0xE6AEB48, buckets=0xE6AEB58, count=0xE6AEB60, pool=0xE6AEB08, stride=0xE6AEB10)
 TXD_DICT = dict(hashes=0x20, count=0x28, objects=0x30)
 # The VI's texture object as the console's probe read it (0x80 bytes): NG's object is made from this, not copied from
 # the live one, and the live one must hold every byte of it NG checks. (offset, bytes, what): "check" = the live object
 # holds the same (a pointer as an offset from the game's base: "gptr"); "ng" = NG's own value, written only in NG's
 # object. The texture's size and format are in it; the image maker reads +0x38 and counts references at +0x46
 IMG_OBJECT = [
-    (0x00, 0xA398C50, "gptr"),            # the class's table (the icon's the same)
+    (0x00, 0xA2F4D40, "gptr"),            # the class's table (the icon's the same)
     (0x08, 0x00001400, "u32"),            # 0x14000 / 16: the texel blocks
     (0x0C, 0x00080010, "u32"),
     (0x10, 0x980, "u64"),
@@ -316,7 +333,7 @@ IMG_OBJECT = [
     (0x50, 0, "u32"),
     (0x54, 0x14000, "u32"),               # the texel bytes
     (0x58, 0, "u64"),
-    (0x60, 0xA398DE0, "gptr"),            # a second table
+    (0x60, 0xA2F4ED0, "gptr"),            # a second table
     (0x68, "self", "ng"),                 # the object itself
     (0x70, 0xFFFFFFFFFFFF0241, "u64"),
     (0x78, "desc", "ng"),                 # the 8 descriptor words
@@ -337,9 +354,9 @@ IMG_BLOCK = dict(texels=0x20000, desc=0x34000, name=0x34040, object=0x34080)
 # The five calls of the lookup in the dump (work/reports/pause-v2/quad-size.md 1.2): the return address each leaves
 # on the stack, the path's letter and what it is. The piece keeps the return address of the last request for the VI
 # (IMG_FROM) and the loader names it by this list
-IMG_CALLERS = [(0x8CF0CE7, "A", "Scaleform's img:// image"), (0x8CF14B4, "B", "Scaleform's exported image"),
-               (0x1EEC329, "C", "a shape's bitmap fill"), (0x1EEC3D1, "C'", "a shape's bitmap fill, second list"),
-               (0x240A348, "D", "the draw command's quad")]
+IMG_CALLERS = [(0x8C5B6C7, "A", "Scaleform's img:// image"), (0x8C5BE4A, "B", "Scaleform's exported image"),
+               (0x1C342B9, "C", "a shape's bitmap fill"), (0x1C34361, "C'", "a shape's bitmap fill, second list"),
+               (0x2398298, "D", "the draw command's quad")]
 # Path D (quad-size.md 1.4, quad-size-2.md 1): 0x240A280 keeps the quad's width and height (two f32) at [rbp-0x48] of
 # its own frame from 0x240A2A2, before it calls the lookup at 0x240A343, and passes them to the quad maker 0x137C420
 # (lea rdx at 0x240A36E) only after it returns, with rsi = &{u32, fill} at [rbp-0x40] (the fill style it made at
@@ -347,7 +364,7 @@ IMG_CALLERS = [(0x8CF0CE7, "A", "Scaleform's img:// image"), (0x8CF14B4, "B", "S
 # the lookup's first byte comes before its push rbp): with IMG_MODE 3 the piece keeps that fill (IMG_FILL, the
 # gate of the quad maker's hook below) and a copy of IMG_QUAD_FRAME (offset from rbp, bytes): the rect at -0x60, the
 # flag at -0x4C, the width and height at -0x48, the pair at -0x40 and the fill at -0x38
-IMG_QUAD_BACK, IMG_QUAD_WH = 0x240A348, -0x48
+IMG_QUAD_BACK, IMG_QUAD_WH = 0x2398298, -0x48
 IMG_QUAD_FRAME, IMG_QUAD_FILL, IMG_QUAD_FLAG = (-0x60, 0x30), -0x38, -0x4C
 # The quad maker 0x137C420 (rdi the heap's owner, rsi = &{u32, fill}, rdx = &(w, h)): the quad's vertices are 20 w x
 # 20 h twips and the fill's matrix fits the whole image onto it (quad-size-2.md 2). Every build of NG's quad comes
@@ -360,51 +377,52 @@ IMG_QUAD_FRAME, IMG_QUAD_FILL, IMG_QUAD_FLAG = (-0x60, 0x30), -0x38, -0x4C
 # at 0x240A2A2, and the resize handler's [rbp-0x38], stored from its argument xmm0 at 0x1EF332C on each call. So scaling
 # [rdx] in place scales each build once and never the element's own size. The hook: a jump and a nop over push rbp;
 # mov rbp,rsp; push r15, which the piece makes again before it goes on at QUAD_BACK
-QUAD_SITE = (0x137C420, bytes.fromhex("554889e54157"))
+QUAD_SITE = (0x11A3A10, bytes.fromhex("554889e54157"))
 QUAD_FORM = (0xE9, bytes.fromhex("90"))
-QUAD_BACK = 0x137C426
+QUAD_BACK = 0x11A3A16
 # The image the image maker makes of a whole texture (no rect): class table 0xA2DD4D0 (lea at 0x8CF121C, stored at
 # 0x8CF1239) and its u32 width and height at +0x2C (0x8CF1251, from the texture object's +0x38); the quad maker asks it
 # for its size through slot 7 (0x137C800 -> slot 6 0x137C860, which reads +0x2C)
-QUAD_IMAGE_VTABLE, QUAD_IMAGE_SIZE = 0xA2DD4D0, 0x2C
+QUAD_IMAGE_VTABLE, QUAD_IMAGE_SIZE = 0xA239510, 0x2C
 # path D's two calls (their return addresses, which IMG_CALLER keeps): the draw command's two handlers (quad-size-2.md 3.1)
-IMG_D_CALLERS = [(0x240B219, "handler 1", "0x240AE00"), (0x240D7B2, "handler 2", "0x240C860")]
+IMG_D_CALLERS = [(0x2398A4E, "handler 1", "0x2398630"), (0x239ABB7, "handler 2", "0x2399C30")]
 # the quad maker's calls that build NG's quad (their return addresses), named in the line pause_image_trace=
-QUAD_CALLERS = [(0x240A37A, "the first build", "path D, 0x240A280"),
-                (0x1EF33FD, "the resize handler", "0x1EF3240, the draw command's size-only form")]
+QUAD_CALLERS = [(0x23982CA, "the first build", "path D, 0x23981D0"),
+                (0x331A1BD, "the resize handler", "0x331A000, the draw command's size-only form")]
+# the resize handler's call of the quad maker returns here (tools/gen_gametab.py checks QUAD_CALLERS against it)
+QUAD_RESIZE_RET = 0x331A1BD
 # Read only before the scale is armed: the whole of 0x240A280 up to the quad maker's call (its frame, the store of the
 # two floats, the lookup's call, the lea of their address), the quad maker after the hook's 6 bytes up to its last read
 # of them, the resize handler to its end (its local copy of the size, read by nothing after the call), and the image
 # maker where it makes the image class the gate checks
 IMG_QUAD_BYTES = [
-    (0x240A280, bytes.fromhex(
-        "554889e54157415641554154534883ec384989ce488b0d0dfdfd07488b01488945d0c5f81345b84d85f60f84f70000004989f54889fe"
-        "4189d44889fb448945b4c5f8294da0e8a6e85600be500000004889c7e8d93510fe4989c7488d156f3eed07c7400801000000c5f857c0"
-        "48b800000000ffffffffbe010000004489e1498917c4c17811471041c747200000803fc4c178114724c5fa1005bfff86074c89eac4c1"
-        "78134734c5f82845a04989473c6641c74744000041c64746004c897dc8498b7e10e8c8698e06498b7f104989c64885ff7406488b07ff"
-        "50188b45b44d897710418847464d85f67441488d75c0488d55b84889dfe8a620f7fe")),
-    (0x137C426, bytes.fromhex(
-        "415641554154534883ec18488b0570db06094989f4488b00488945d0488b4608488b70104885f60f84f6020000488b06"
-        "4c8d75c04889fb4989d74c89f7ff5038c4c17a7e4608c4c17a7e0ec4e279181512fe8f08498b4424084889dec5f9fac1c4e279590d61"
-        "7f9108c4e27935c0c5f9ebc1c5f95cc1c4c17b100fc5f95ac0c5f859c2c5f85ec1c5f057c9c5f859c9c5f816d1c5f8c6c111c5e8c6d1"
-        "08c5f8c6c152c5f8114030c5f811502066c740440101e893c65f01be780000004889c7e8c61319ff4989c64889c34883c060488d0dcd"
-        "d40609ba01000000c5f857c0498d7e1041c7460801000000c4c17c11460cc4c17c11462049894640c5f857c0c4c17811464841c74658"
-        "0000000049890ec4c17811466049c74670000000004889fee8c5060000498b5618498b4e10418b342448c1e204897411f0488d041149"
-        "8b4c24084885c90f85a101000031c94889dfbe0100000031d2488948f8e80a0300004889dfc5f857c0c5f057c9e8aaf6ffffc5fa1005"
-        "86f88f08c4c17a59074889dfc5f057c9e8f10c0000c5fa100d6df88f08c4c1725907c4c172594f044889dfe8d60c0000c5fa100552f8"
-        "8f08c4c17a594f044889dfc5f857c0e8bc0c0000")),
-    (0x1EF3240, bytes.fromhex(
-        "554889e541574156534883ec384c8b3d546d4f084889fb4889fa89d94881e200f0ffff81e1ff0f00004883c1d0498b0748c1e90369c9"
-        "398ee338488945e0488b4220488b44c82866837808020f855a020000488b88900000004885c90f844a0200004805900000004889caf6"
-        "c1010f85780100004883c210f6c101480f44d0488b124885d20f847301000089d74889d681e7ff0f00004881e600f0ffff4883c7d04c"
-        "8b462048c1ef0369ff398ee338498b7cf82866837f08030f853f0100004829f2488b4e204883c2d048c1ea0369c2398ee338488b44c1"
-        "2866837808030f85c801000048c745d800000000c5f81345c8c5f82945b04c8bb0900000004d85f60f84a6010000498b7e58488b07ff"
-        "501885c00f8494010000498b7e584c8d75d0be010000004c89f2488b07ff5028498b7e084885ff0f8471010000488b77104885f60f84"
-        "3b010000488b064c8d75c04c89f7ff5030c4c279350ec4e27959054d10da074c8d75d0488d55c84889df498b46084c89f6c5f1ebc8c5"
-        "f15cc0c4e279180dc68ed807c5f95ac0c5f859c1c5f85e45b0c5f057c9c5f859c9c5f816d1c5f8c6c111c5e8c6d108c5f8c6c152c5f8"
-        "114030c5f8115020e8239048ff498b7e084889c34885ff7405e8721661fe498b07483b45e0750e4889d84883c4385b415e415f5dc3e8"
-        "d65507070f0b")),
-    (0x8CF121C, bytes.fromhex(
-        "488d05adc25e01c5f057c949890e4d897e10c4c17a7f4618f041ff470849890641895e28c4e279334590c5f8289570ffffff8b45bcc4"
-        "c179d6462c")),
+    (0x23981D0, bytes.fromhex(
+        "554889e54157415641554154534883ec384989ce488b0daddefa07488b01488945d0c5f81345b84d85f60f84f70000004989f54889fe41"
+        "89d44889fb448945b4c5f8294da0e8564c89ffbe500000004889c7e8d9c215fe4989c7488d155f1fea07c7400801000000c5f857c048b8"
+        "00000000ffffffffbe010000004489e1498917c4c17811471041c747200000803fc4c178114724c5fa1005ab0884074c89eac4c1781347"
+        "34c5f82845a04989473c6641c74744000041c64746004c897dc8498b7e10e858348c06498b7f104989c64885ff7406488b07ff50188b45"
+        "b44d897710418847464d85f67441488d75c0488d55b84889dfe846b7e0fe")),
+    (0x11A3A16, bytes.fromhex(
+        "415641554154534883ec18488b0570261a094989f4488b00488945d0488b4608488b70104885f60f84f6020000488b064c8d75c04889fb"
+        "4989d74c89f7ff5038c4c17a7e4608c4c17a7e0ec4e27918152e70a308498b4424084889dec5f9fac1c4e279590df1f1a408c4e27935c0"
+        "c5f9ebc1c5f95cc1c4c17b100fc5f95ac0c5f859c2c5f85ec1c5f057c9c5f859c9c5f816d1c5f8c6c111c5e8c6d108c5f8c6c152c5f811"
+        "4030c5f811502066c740440101e8a393a800be780000004889c7e8260a35ff4989c64889c34883c060488d0dcd1f1a09ba01000000c5f8"
+        "57c0498d7e1041c7460801000000c4c17c11460cc4c17c11462049894640c5f857c0c4c17811464841c746580000000049890ec4c17811"
+        "466049c74670000000004889fee885120000498b5618498b4e10418b342448c1e204897411f0488d0411498b4c24084885c90f85a10100"
+        "0031c94889dfbe0100000031d2488948f8e8ca0e00004889dfc5f857c0c5f057c9e8aaf6ffffc5fa1005a66aa308c4c17a59074889dfc5"
+        "f057c9e8b1180000c5fa100d8d6aa308c4c1725907c4c172594f044889dfe896180000c5fa1005726aa308c4c17a594f044889dfc5f857"
+        "c0e87c180000")),
+    (0x331A000, bytes.fromhex(
+        "554889e541574156534883ec384c8b3d84c002074889fb4889fa89d94881e200f0ffff81e1ff0f00004883c1d0498b0748c1e90369c939"
+        "8ee338488945e0488b4220488b44c82866837808020f855a020000488b88900000004885c90f844a0200004805900000004889caf6c101"
+        "0f85780100004883c210f6c101480f44d0488b124885d20f847301000089d74889d681e7ff0f00004881e600f0ffff4883c7d04c8b4620"
+        "48c1ef0369ff398ee338498b7cf82866837f08030f853f0100004829f2488b4e204883c2d048c1ea0369c2398ee338488b44c128668378"
+        "08030f85c801000048c745d800000000c5f81345c8c5f82945b04c8bb0900000004d85f60f84a6010000498b7e58488b07ff501885c00f"
+        "8494010000498b7e584c8d75d0be010000004c89f2488b07ff5028498b7e084885ff0f8471010000488b77104885f60f843b010000488b"
+        "064c8d75c04c89f7ff5030c4c279350ec4e27959050d8b8d064c8d75d0488d55c84889df498b46084c89f6c5f1ebc8c5f15cc0c4e27918"
+        "0d12098c06c5f95ac0c5f859c1c5f85e45b0c5f057c9c5f859c9c5f816d1c5f8c6c111c5e8c6d108c5f8c6c152c5f8114030c5f8115020"
+        "e85398e8fd498b7e084889c34885ff7405e8f20b1dfd498b07483b45e0750e4889d84883c4385b415e415f5dc3e806e8ba050f0b")),
+    (0x8C5BBFC, bytes.fromhex(
+        "488d050dd95d01c5f057c949890e4d897e10c4c17a7f4618f041ff470849890641895e28c4e279334590c5f8289570ffffff8b45bcc4c1"
+        "79d6462c")),
 ]

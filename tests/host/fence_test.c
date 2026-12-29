@@ -200,6 +200,29 @@ static void test_access(void)
            acc.read_short == 1);
     out_short = (size_t)-1;
 
+    /* the game's own code while it runs (code_pid): the raw read when the system's call gives an error there, and only
+     * for that process, only inside the range, only while it lives and its proc is the system's */
+    game_reset();
+    sys_out_fails = 1, acc.code_pid = 7, acc.code_lo = 0x100, acc.code_hi = 0x1100;
+    memset(buf, 0, 0x20);
+    EXPECT(a_rd(7, 0xff0, buf, 0x20) == 0 && !memcmp(buf, game + 0xff0, 0x20) && acc.reads_raw_running == 2 &&
+           !acc.reads_raw && !acc.read_fails);
+    raw_out_calls = 0;
+    EXPECT(a_rd(7, 0x10fc, buf, 4) == 0 && a_rd(7, 0x100, buf, 4) == 0 && raw_out_calls == 2);
+    raw_out_calls = 0;
+    EXPECT(a_rd(7, 0x10fc, buf, 5) == -1 && a_rd(7, 0xff, buf, 2) == -1 && a_rd(7, 0x1100, buf, 1) == -1 &&
+           a_rd(8, 0x200, buf, 4) == -1 && raw_out_calls == 0);
+    proc_stale = 1;
+    EXPECT(a_rd(7, 0x200, buf, 4) == -1 && raw_out_calls == 0);
+    proc_stale = 0, game_gone_now = 1;
+    EXPECT(a_rd(7, 0x200, buf, 4) == -1 && raw_out_calls == 0);
+    game_gone_now = 0, raw_out_fails = 1; /* a page that is not in memory yet: a failure, asked again by the caller */
+    EXPECT(a_rd(7, 0x200, buf, 4) == -1 && raw_out_calls == 1);
+    raw_out_fails = 0, sys_out_fails = 0, out_short = 2, raw_out_calls = 0; /* short is no error: no raw read */
+    EXPECT(a_rd(7, 0x200, buf, 4) == -1 && raw_out_calls == 0);
+    out_short = (size_t)-1; /* the system's call works: it is the one used */
+    EXPECT(a_rd(7, 0x200, buf, 4) == 0 && raw_out_calls == 0);
+
     /* a write: the system's call, read back */
     game_reset();
     for (size_t i = 0; i < sizeof src; i++)
