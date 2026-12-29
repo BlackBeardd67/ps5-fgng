@@ -84,7 +84,7 @@ goes on the console.
 5. Send the **lsfg4** `.elf` and set **Generator** to **MOTION**: LSFG 4.0 runs in its place.
 
 `status.txt` in that folder says `lsfg4=state 3` when it runs. LSFG 4.0 has no UI masks, so the HUD can smear, and
-it takes more of the GPU than MOTION or FSR3; FSR3 stays one setting away. Measurements: [docs/LSFG4.md](docs/LSFG4.md). Do not share `Lossless.dll` or the pack.
+it is heavy on the GPU; FSR3 stays one setting away. Measurements: [docs/LSFG4.md](docs/LSFG4.md). Do not share `Lossless.dll` or the pack.
 
 ## Problems
 

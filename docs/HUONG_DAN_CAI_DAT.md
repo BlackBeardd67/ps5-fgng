@@ -171,6 +171,17 @@ không có trong bảng thì để nguyên.
 Bản psvh1 chưa chạy thử trên PS5 Pro, nên bảng này dựa trên số đo của tác giả gốc và các preset có sẵn. Bạn nào chạy rồi
 thì báo kết quả giúp nhé.
 
+### Không dùng LSFG 4
+
+Hai bản có danh sách cài đặt giống hệt nhau, nên các bảng trên vẫn dùng được, trừ dòng Flow scale. **Generator = MOTION** lúc
+này là MOTION của FGNG. Có hai điểm khác:
+
+- **Launch Render Size** trên Slim và PS5 thường: thử **As shipped** trước cho nét. Số R không giữ được 30 thì hạ xuống 1260p,
+  1188p, 1116p rồi 1080p.
+- **UI Masks = On** có tác dụng, chữ và bản đồ nhỏ trên màn hình nét hơn khi dùng LSFG 4.
+
+File `settings.txt` của người dùng LSFG 4 cũng chép sang được. Gửi nhầm bản `lsfg4` mà chưa có gói thì FGNG tự chạy MOTION.
+
 ### Các mục khác, cho cả hai máy
 
 | Mục | Nên để | Ghi chú |

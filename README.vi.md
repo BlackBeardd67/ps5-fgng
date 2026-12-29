@@ -85,7 +85,7 @@ vào PS5.
 5. Gửi tệp `.elf` có đuôi **lsfg4** và để **Generator** là **MOTION**. LSFG 4.0 chạy thay chỗ đó.
 
 Tệp `status.txt` trong cùng thư mục ghi `lsfg4=state 3` là đang chạy. LSFG 4.0 không tách riêng giao diện game nên chữ trên
-màn hình có thể nhoè, và tốn GPU hơn MOTION, FSR3; thấy khó chịu thì chuyển sang FSR3. Số đo của tác giả gốc:
+màn hình có thể nhoè, và khá nặng GPU; thấy khó chịu thì chuyển sang FSR3. Số đo của tác giả gốc:
 [docs/LSFG4.md](docs/LSFG4.md). Đừng chia sẻ `Lossless.dll` và gói này.
 
 Từng bước có ảnh và bảng sửa lỗi: **[docs/HUONG_DAN_CAI_DAT.md](docs/HUONG_DAN_CAI_DAT.md)**.
