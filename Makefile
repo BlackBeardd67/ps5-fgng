@@ -144,9 +144,9 @@ $(BUILD)/host/fence_test.ok: tests/host/fence_test.c loader/fence.h loader/acces
 
 # a slot NG may have pointed at its blob is never taken as the game's; the launch's changes all or none; settings and
 # the stop request written again until one went in (loader/undo.h)
-$(BUILD)/host/undo_test.ok: tests/host/undo_test.c loader/undo.h common/ng_inject.h common/ng_game.h
+$(BUILD)/host/undo_test.ok: tests/host/undo_test.c loader/undo.h common/ng_inject.h common/ng_game.h $(GAME_C)
 	@mkdir -p $(@D)
-	$(HOSTCC) -O1 -g $(WARN) -o $(@:.ok=) tests/host/undo_test.c
+	$(HOSTCC) -O1 -g $(WARN) -o $(@:.ok=) tests/host/undo_test.c $(GAME_C)
 	$(@:.ok=)
 	@touch $@
 

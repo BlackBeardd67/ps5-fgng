@@ -50,6 +50,7 @@
 #include "undo.h"
 
 #define AUTHID_DEBUGGER 0x4800000000010003ull
+#define NG_REGISTER_WAIT_S 90 /* the launch's wait for the game's register call, once the hook is in */
 
 typedef struct app_info {
     uint32_t app_id;
@@ -527,9 +528,29 @@ static int register_shape(const struct ng_game *g, pid_t pid, uint64_t base)
  * its shape (register_shape). NULL while the program is not mapped yet, or when it is no version NG knows */
 static const struct ng_game *version_of(const char *title, pid_t pid, uint64_t base)
 {
-    for (unsigned g = 0; base && g < ng_game_count; g++)
-        if (ng_game_has_title(ng_games[g], title) && register_shape(ng_games[g], pid, base))
+    /* The version once found stays the process's: a read that fails later (the probe asks again) must not make it the
+     * title's first profile, whose places are another version's. Kept by pid and start time, as proc_check does */
+    static struct {
+        pid_t pid;
+        long long start;
+        const struct ng_game *game;
+    } known;
+    if (!base)
+        return NULL;
+    const long long start = ng_inject_proc_start(pid);
+    if (known.game && known.pid == pid && start >= 0 && known.start == start && ng_game_has_title(known.game, title))
+        return known.game;
+    /* the raw way for this process's own code while it runs (loader/access.h code_pid): up to the end of the longest
+     * code segment of the title's versions, which every one of them has mapped (code, then read-only data) */
+    acc.code_pid = pid, acc.code_lo = base, acc.code_hi = 0;
+    for (unsigned g = 0; g < ng_game_count; g++)
+        if (ng_game_has_title(ng_games[g], title) && base + ng_games[g]->pad_hi > acc.code_hi)
+            acc.code_hi = base + ng_games[g]->pad_hi;
+    for (unsigned g = 0; g < ng_game_count; g++)
+        if (ng_game_has_title(ng_games[g], title) && register_shape(ng_games[g], pid, base)) {
+            known.pid = pid, known.start = start, known.game = ng_games[g];
             return ng_games[g];
+        }
     return NULL;
 }
 
@@ -1302,14 +1323,15 @@ look:
     r->mode_launch = run;
     /* a mode above 30 FPS or Unlocked: the game's frame limit lifted (every place as expected, or none); 120 Hz asked
      * for in the two modes that add frames at 120 */
-    int unlock_n = 0, unlock_ok = lift;
-    for (; unlock_ok && unlock_n < 4 && game->unlock[unlock_n].at; unlock_n++) {
-        uint8_t have[8];
-        const struct ng_patch *p = &game->unlock[unlock_n];
-        if (rd(pid, base + p->at, have, p->bytes) != 0 || memcmp(have, p->was, p->bytes))
-            unlock_ok = 0;
-    }
-    unlock_ok = unlock_ok && unlock_n;
+    /* A repacked program (a backport with "60 FPS" in its eboot) may come with these places changed already: that is no
+     * unknown copy, and 30 to 60 gets the game's own limit back for this start (loader/undo.h ng_limit_plan) */
+    struct ng_limit_plan limit;
+    ng_limit_plan(&limit, game, rd, pid, base, lift);
+    const int unlock_ok = lift && limit.known;
+    if (limit.came_lifted || limit.came_limiter)
+        ng_bb_nosync("launch: this copy's program came with its frame limit changed (%d places lifted, %d of the limiter "
+                     "constant)%s: %d places get a write, %d of them the game's own bytes", limit.came_lifted,
+                     limit.came_limiter, limit.known ? "" : ", not all of it known to NG", limit.sends, limit.repack);
     /* its two functions are looked up below, in every mode: the blob asks the screen at each start */
     l.hz_want = hz120 ? 1u : ng_mode_asks_120hz(mode) ? 2u : 0u;
     r->unlock = lift ? (unlock_ok ? 1 : -1) : 0;
@@ -1321,7 +1343,7 @@ look:
           told ? ", the game was told base PS5 by another tool" : "", mode, run,
           hz120 ? "asked for" : l.hz_want == 2 ? "not asked: the screen had none at the starts before" : "not asked",
           (unsigned long long)launch_at, (unsigned long long)stub_at,
-          budget_ok ? budget_n : 0, unlock_ok ? unlock_n : 0, (unsigned long long)slot);
+          budget_ok ? budget_n : 0, limit.sends, (unsigned long long)slot);
     /* the skip marker on the disk before the first write (loader/life.c): not earlier, the game raced then */
     if (ng_life_sync() < 0)
         ng_bb_nosync("launch: the skip marker could not be put on the disk");
@@ -1363,19 +1385,16 @@ look:
         ng_bb_nosync("launch: about to lower the memory budget (%d places)", budget_n);
     /* *_tried: the places a write was sent to. One that failed may have gone in all the same (loader/undo.h), so the
      * put-back below covers it too */
-    int budget_tried = 0, unlock_tried = 0;
+    int budget_tried = 0;
     for (int i = 0; ok && budget_ok && i < budget_n; i++) {
         budget_tried = i + 1;
         ok = wr(pid, base + game->budget_at[i], &game->budget_lowered, 8) == 0;
         r->budget_places += ok;
     }
-    if (ok && unlock_ok)
-        ng_bb_nosync("launch: about to lift the frame limit (%d places)", unlock_n);
-    int unlocked = 0;
-    for (int i = 0; ok && unlock_ok && i < unlock_n; i++) {
-        unlock_tried = i + 1;
-        ok = wr(pid, base + game->unlock[i].at, game->unlock[i].now, game->unlock[i].bytes) == 0;
-        unlocked += ok;
+    int limit_tried = 0;
+    if (ok && limit.sends) {
+        ng_bb_nosync("launch: about to write the frame limit (%d places, %s)", limit.sends, unlock_ok ? "lifted" : "the game's own");
+        ok = ng_limit_write(&limit, wr, pid, base, &limit_tried);
     }
     /* the register slot before the patches and the rows (the game is held: nothing runs until the resume), so that a
      * slot that is not NG's takes none of them in. A slot whose write did not read back is decided by what it holds
@@ -1392,13 +1411,15 @@ look:
                          "hooked, the launch's writes stay");
         ok = slot_in != NG_SLOT_GAME;
     }
-    if (!ok && (unlock_tried || budget_tried)) { /* all or none: the frame limit and the budget as the game had them */
-        const int undo_failed = ng_launch_undo(game, wr, pid, base, unlock_tried, budget_tried);
-        ng_bb_nosync("launch: a write failed: the frame limit (%d places, %d in) and the memory budget (%d places, %d in) "
-                     "put back%s", unlock_tried, unlocked, budget_tried, r->budget_places,
-                     undo_failed ? ", NOT all of them" : "");
+    if (!ok && (limit_tried || budget_tried)) { /* all or none: the frame limit and the budget as the game had them */
+        const int undo_failed = ng_limit_undo(&limit, limit_tried, wr, pid, base) +
+                                ng_launch_undo(game, wr, pid, base, 0, budget_tried);
+        ng_bb_nosync("launch: a write failed: the frame limit (%d places) and the memory budget (%d places, %d in) put "
+                     "back%s", limit_tried, budget_tried, r->budget_places, undo_failed ? ", NOT all of them" : "");
         r->budget_places = 0;
     }
+    if (ok) /* what a repacked program came with and got the game's own bytes for this start (status.txt frame_limit=) */
+        r->repack_limit = limit.repack;
     /* the places planned for the probe's flip stub and upscaler's piece: held with NG_PLACE_HELD bytes (loader/place.h)
      * before the patches, so that neither a patch nor another tool's search takes them; no XML line and no built-in
      * patch may change any planned place, the menu's code's included (loader/patch.c keep_hit, apply_one). The probe
@@ -1440,9 +1461,10 @@ look:
     r->stub_at = stub_at;
     ng_bb_nosync("launch: waiting for the game's register call");
 
-    /* the game's first register call comes within seconds. If none comes, the game registered before the hook
+    /* the game's first register call comes within seconds, but not on every console: a repacked game read through a
+     * mount on a slow disk was seen to take longer than 30 s (12.40), and ps5-mvfg waited 90 s. If none comes, the game registered before the hook
      * was in: the blob stays (it only forwards), and this start of the game runs without NG's memory. */
-    for (int i = 0; i < 1500; i++) { /* 30 s */
+    for (int i = 0; i < NG_REGISTER_WAIT_S * 50; i++) {
         sleep_ms(20);
         if (gone(pid)) { /* asked each pass: no menu row write (gametab) and no read into a game on its way out */
             bb_gone(pid, "while NG waited for its register call");
@@ -1455,7 +1477,8 @@ look:
             break;
     }
     if (!r->launch.calls)
-        STOP(NG_INJ_TOO_LATE, "the game did not register its scan-out buffers in 30 s after the hook: it was too late");
+        STOP(NG_INJ_TOO_LATE, "the game did not register its scan-out buffers in %d s after the hook: it was too late",
+             NG_REGISTER_WAIT_S);
     ng_bb("launch: register call seen (calls %u)", r->launch.calls);
     /* the call is counted when it begins; with the 120 Hz request in it (the screen changes its mode) it takes
      * seconds to end. Then a second call can follow at once (11.60) */

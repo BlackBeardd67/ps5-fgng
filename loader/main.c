@@ -410,6 +410,9 @@ static int write_status(const char *state, int code)
                  : lr.unlock > 0     ? "lifted"
                  : lr.unlock < 0     ? "its places are not as expected: left as it is"
                                      : "the game's own");
+    if (lr.repack_limit && strlen(limit) + 130 < sizeof limit) /* struct ng_game relimit, and unlock at 30 to 60 */
+        snprintf(limit + strlen(limit), sizeof limit - strlen(limit), "; this copy's program came with it changed (a "
+                 "\"60 FPS\" repack): %d places given the game's own bytes for this start", lr.repack_limit);
     if (lr.step_relifts && strlen(limit) + 80 < sizeof limit) /* ng_inject_limit_hold */
         snprintf(limit + strlen(limit), sizeof limit - strlen(limit), "; written again %u times after the game put its "
                  "own back", lr.step_relifts);

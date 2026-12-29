@@ -8,6 +8,8 @@
 
 #include "../../loader/undo.h"
 
+extern const struct ng_game ng_game_gta6, ng_game_gta6_01_003_001;
+
 static int fails;
 #define EXPECT(c) \
     do { \
@@ -231,6 +233,128 @@ static void test_launch(void)
     }
 }
 
+/* the frame limit of a copy as it came: both versions' own profiles against a game as shipped, against the repacks
+ * seen, and against bytes NG does not know. The places are 64-bit apart in the game: here each keeps its low 16 bits */
+#define LOW(at) ((at) & 0xffffu)
+static int lrd(pid_t pid, uint64_t at, void *buf, size_t n)
+{
+    return rd(pid, LOW(at), buf, n);
+}
+
+static int lwr(pid_t pid, uint64_t at, const void *buf, size_t n)
+{
+    return wr(pid, LOW(at), buf, n);
+}
+
+/* a game as shipped */
+static void ship(const struct ng_game *g)
+{
+    reset();
+    memset(mem, 0xcc, sizeof mem);
+    for (int i = 0; i < 4 && g->unlock[i].at; i++)
+        memcpy(mem + LOW(g->unlock[i].at), g->unlock[i].was, g->unlock[i].bytes);
+    for (int i = 0; i < 4 && g->relimit[i].at; i++)
+        memcpy(mem + LOW(g->relimit[i].at), g->relimit[i].was, g->relimit[i].bytes);
+}
+
+/* all of the frame limit holds what a start with (lift 1) or without (0) a mode above 30 FPS wants */
+static int as_wanted(const struct ng_game *g, int lift)
+{
+    int ok = 1;
+    for (int i = 0; i < 4 && g->unlock[i].at; i++)
+        ok = ok && !memcmp(mem + LOW(g->unlock[i].at), lift ? g->unlock[i].now : g->unlock[i].was, g->unlock[i].bytes);
+    for (int i = 0; i < 4 && g->relimit[i].at; i++)
+        ok = ok && !memcmp(mem + LOW(g->relimit[i].at), g->relimit[i].was, g->relimit[i].bytes);
+    return ok;
+}
+
+static void test_limit(const struct ng_game *g)
+{
+    static uint8_t before[sizeof mem];
+    static const uint8_t mov60[7] = { 0xb8, 0x3c, 0, 0, 0, 0x66, 0x90 }, xor7[7] = { 0x31, 0xc0, 0x0f, 0x1f, 0x44, 0, 0 },
+                         mov60_6[6] = { 0xb8, 0x3c, 0, 0, 0, 0x90 }, xor6[6] = { 0x31, 0xc0, 0x0f, 0x1f, 0x40, 0 };
+    const float step60 = 1.0f / 60, step20 = 1.0f / 20;
+    struct ng_limit_plan l;
+    int tried, unlocks = 0;
+    while (unlocks < 4 && g->unlock[unlocks].at)
+        unlocks++;
+    EXPECT(unlocks == 3 && g->relimit[0].bytes == 6 && g->relimit[1].bytes == 7 && !g->relimit[2].at);
+    EXPECT(g->unlock_data == g->unlock[2].at && g->unlock[2].bytes == 4);
+
+    /* as shipped: 30 to 60 writes nothing, a mode above lifts every place */
+    ship(g);
+    ng_limit_plan(&l, g, lrd, 1, 0, 0);
+    EXPECT(l.known && !l.came_lifted && !l.came_limiter && !l.sends && !l.repack && writes == 0);
+    EXPECT(ng_limit_write(&l, lwr, 1, 0, &tried) && writes == 0 && as_wanted(g, 0));
+    ng_limit_plan(&l, g, lrd, 1, 0, 1);
+    EXPECT(l.known && l.sends == 3 && !l.repack);
+    EXPECT(ng_limit_write(&l, lwr, 1, 0, &tried) && writes == 3 && as_wanted(g, 1));
+
+    /* the repacks: lifted by NG's bytes or by other no-operations, the step NG's or 1/60, the limiter 60 or 0 */
+    for (int kind = 0; kind < 8; kind++)
+        for (int lift = 0; lift < 2; lift++) {
+            ship(g);
+            for (int i = 0; i < 3; i++)
+                memcpy(mem + LOW(g->unlock[i].at), g->unlock[i].now, g->unlock[i].bytes);
+            if (kind & 1)
+                memcpy(mem + LOW(g->unlock[0].at), "\x0f\x1f\x84\0\0\0\0\0", 8);
+            if (kind & 2)
+                memcpy(mem + LOW(g->unlock[2].at), &step60, 4);
+            memcpy(mem + LOW(g->relimit[0].at), kind & 4 ? xor6 : mov60_6, 6);
+            memcpy(mem + LOW(g->relimit[1].at), kind & 4 ? xor7 : mov60, 7);
+            memcpy(before, mem, sizeof mem);
+            ng_limit_plan(&l, g, lrd, 1, 0, lift);
+            EXPECT(l.known && l.came_lifted == 3 && l.came_limiter == 2 && l.repack == (lift ? 2 : 5));
+            /* every write in turn fails, once without going in and once with: the copy is as it came again */
+            for (int f = 0; f < 2 * l.sends; f++) {
+                memcpy(mem, before, sizeof mem);
+                int left = f / 2;
+                wr_lands = f & 1, wr_fails = 0;
+                int ok = 1;
+                for (tried = 0; ok && tried < l.n;) { /* ng_limit_write, with the f-th write failing */
+                    const struct ng_limit_place *q = &l.place[tried++];
+                    if (q->send && !left--)
+                        wr_fails = 1;
+                    ok = !q->send || lwr(1, q->at, q->put, q->bytes) == 0;
+                }
+                EXPECT(!ok && ng_limit_undo(&l, tried, lwr, 1, 0) == 0 && !memcmp(mem, before, sizeof mem));
+            }
+            wr_fails = wr_lands = 0;
+            memcpy(mem, before, sizeof mem);
+            EXPECT(ng_limit_write(&l, lwr, 1, 0, &tried) && tried == l.n && as_wanted(g, lift));
+        }
+
+    /* one place lifted, the rest shipped (a half-made repack): all of it as the mode wants */
+    ship(g);
+    memcpy(mem + LOW(g->unlock[1].at), g->unlock[1].now, 8);
+    ng_limit_plan(&l, g, lrd, 1, 0, 0);
+    EXPECT(l.known && l.came_lifted == 1 && l.sends == 1 && l.repack == 1 && ng_limit_write(&l, lwr, 1, 0, &tried) &&
+           as_wanted(g, 0));
+
+    /* bytes NG does not know, a longer step than the game's, a place that cannot be read: nothing of unlock[] is
+     * written in any mode; a limiter place that is neither shipped nor a constant is left alone */
+    for (int kind = 0; kind < 4; kind++)
+        for (int lift = 0; lift < 2; lift++) {
+            ship(g);
+            memcpy(mem + LOW(g->unlock[1].at), g->unlock[1].now, 8);
+            if (kind == 0)
+                memcpy(mem + LOW(g->unlock[0].at), "\xe9\x10\x20\x30\x40\x90\x90\x90", 8);
+            if (kind == 1)
+                memcpy(mem + LOW(g->unlock[2].at), &step20, 4);
+            if (kind == 3)
+                memcpy(mem + LOW(g->relimit[0].at), "\xe8\x01\x02\x03\x04\x90", 6);
+            memcpy(before, mem, sizeof mem);
+            rd_fails = kind == 2;
+            ng_limit_plan(&l, g, lrd, 1, 0, lift);
+            if (kind == 3) {
+                EXPECT(l.known && !l.came_limiter && ng_limit_write(&l, lwr, 1, 0, &tried) &&
+                       !memcmp(mem + LOW(g->relimit[0].at), before + LOW(g->relimit[0].at), 6));
+                continue;
+            }
+            EXPECT(!l.known && !l.sends && ng_limit_write(&l, lwr, 1, 0, &tried) && !memcmp(mem, before, sizeof mem));
+        }
+}
+
 static void test_send(void)
 {
     struct ng_cfg want, sent;
@@ -341,6 +465,8 @@ int main(void)
 {
     test_slots();
     test_launch();
+    test_limit(&ng_game_gta6);
+    test_limit(&ng_game_gta6_01_003_001);
     test_send();
     test_stop();
     test_quiet();

@@ -119,6 +119,15 @@ struct ng_game {
         uint32_t at, bytes;
         uint8_t was[8], now[8];
     } unlock[4];
+    /* Two more places of the game's frame limiter, which NG leaves as shipped in every mode but which a repacked program
+     * (a backport with "60 FPS" or "unlock FPS" in its eboot) comes with changed: a load of the settings' frame rate into
+     * eax, which the repack made a constant. `was` is the game's shipped instruction. Only a place that holds such a
+     * constant (loader/undo.h ng_limit_constant) is written, back to `was`, in the launch stop (loader/inject.c). at = 0
+     * ends the list */
+    struct ng_limiter {
+        uint32_t at, bytes;
+        uint8_t was[8];
+    } relimit[4];
     /* the place of `unlock` that is data the game reads at each frame, whose own writes the other places take out:
      * written back to `was` while the game runs, it gives the game its own frame limit again (a 120 Hz mode on a
      * screen without 120 Hz, loader/inject.c). 0 = none */

@@ -12,7 +12,8 @@
  * (SIGSTOP, every thread as far as inject.c stop() can tell), that the system still lists as alive, and whose proc in the SDK's cache is
  * still the one the system lists (proc_ok): the launch and probe write blocks, their read-backs and the unhook, where
  * the debugger call may refuse a page of the game's code or of its direct memory. Each of the two ways is counted
- * apart.
+ * apart. Two exceptions into a game that runs, each with its own test: a write (raw_running) and a read of the game's
+ * own code (code_pid), see struct ng_access.
  *
  * What the rule cannot do: a held stop does not block SIGKILL, and a user process cannot hold another one (no
  * PHOLD). A game closed from the shell while the loader walks its page tables or its list of modules can still be
@@ -78,6 +79,15 @@ struct ng_access {
      * closed from the shell can be torn down under the page walk is one write long. Reads stay as they were */
     int raw_running;
     unsigned writes_raw_running;
+    /* Reads by the raw way of a game that runs: only of process `code_pid`, and only of a piece that lies whole in
+     * [code_lo, code_hi), the game's own code. On some copies and firmwares the debugger call gives an error for the
+     * game's execute-only pages (reported on 14.40, and for a retail copy), so before the launch stop NG could not tell
+     * the version and refused the start as "no version NG knows". That range is mapped as long as the program is, so
+     * the walk never follows a pointer of the game; everywhere else a failed read of a running game stays a failure.
+     * Alive and the SDK's proc are asked right before, as for the writes above. code_hi 0 = none */
+    pid_t code_pid;
+    uint64_t code_lo, code_hi;
+    unsigned reads_raw_running;
 };
 
 #define NG_ACCESS_MARK 0xa5u
@@ -87,6 +97,13 @@ struct ng_access {
 static inline int ng_access_raw_ok(const struct ng_access *a, pid_t pid)
 {
     return a->os->stopped(pid) == 1 && !a->os->gone(pid) && a->os->proc_ok(pid);
+}
+
+/* the raw way may be taken for a read of the running game's own code: struct ng_access code_pid */
+static inline int ng_access_raw_code(const struct ng_access *a, pid_t pid, uint64_t at, size_t n)
+{
+    return a->code_hi && pid == a->code_pid && at >= a->code_lo && at < a->code_hi && n <= a->code_hi - at &&
+           !a->os->gone(pid) && a->os->proc_ok(pid);
 }
 
 /* The range of the core's memory that the map entry change (kernel_mprotect) gets, read back from the game's shared
@@ -140,6 +157,9 @@ static inline int ng_access_rd(struct ng_access *a, pid_t pid, uint64_t at, void
         if (got == -1 && ng_access_raw_ok(a, pid)) {
             got = ng_access_piece(a->os->raw_copyout, pid, at, dst, k);
             a->reads_raw += got == 0;
+        } else if (got == -1 && ng_access_raw_code(a, pid, at, k)) {
+            got = ng_access_piece(a->os->raw_copyout, pid, at, dst, k);
+            a->reads_raw_running += got == 0;
         }
         if (got != 0) {
             a->read_short += got == -2;
@@ -205,10 +225,10 @@ static inline int ng_access_status(char *out, size_t cap, const struct ng_access
 {
     const int n = snprintf(out, cap,
                            "game_access=reads %u, read failures %u (short %u), pieces read by the raw path %u (game "
-                           "stopped), writes by the system's call %u, writes by the raw path %u (game stopped) and %u (game "
+                           "stopped) and %u (its code, game running), writes by the system's call %u, writes by the raw path %u (game stopped) and %u (game "
                            "running), write failures %u, raw path refused %u, refused by the fence %u (word unread %u), "
                            "ticks cut short %u\n",
-                           a->reads, a->read_fails, a->read_short, a->reads_raw, a->writes_system, a->writes_raw,
+                           a->reads, a->read_fails, a->read_short, a->reads_raw, a->reads_raw_running, a->writes_system, a->writes_raw,
                            a->writes_raw_running, a->write_fails, a->raw_refused, a->fence.refused, a->fence.unread, cut);
     return n < 0 || (size_t)n >= cap ? 0 : n;
 }

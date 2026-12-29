@@ -35,7 +35,11 @@ DATA = [(0xA349B50, 0xA34C000)]
 # shared block (0xE7C7000..)
 # 01.003.001: the .bss ends at 0xE6E1DA8 (zero after it in the dump, no instruction names it). The page 0xE6E2000 is
 # where 01.002.001 kept ps5-mvfg's block free: no ps5-mvfg for 01.003.001 (game.c other_fg_bytes = 0)
-BSS = [(0xE6E1DB0, 0xE6E3000)]
+# Not from the first free byte: repacks of 01.003.001 with code of their own (seen: a translation's menu logo) keep that
+# code's few words right behind the .bss, 0xE6E1DC0..0xE6E1DE8. They are zero at the launch stop, so the check there
+# cannot see them; NG's words over them made that code follow NG's data as its pointers. 0x250 bytes stay free for such
+# words, and what the tab needs still fits
+BSS = [(0xE6E2000, 0xE6E3000)]
 
 # code: anywhere in the game's code padding (game.c pad_lo..pad_hi); this is only where the generator makes the
 # bytes, the loader moves them to the place it finds
