@@ -70,7 +70,8 @@ Bạn cần PS5 hoặc PS5 Pro đã jailbreak, có trình nạp payload ở cổ
 Khởi động lại PS5 thì gửi lại tệp. **Cập nhật**, kể cả từ bản FGNG gốc: đóng game rồi gửi tệp mới, cài đặt vẫn giữ nguyên.
 **Đang dùng ps5-mvfg:** bỏ nó khỏi autoload và khởi động lại máy trước.
 
-PS5 thường và Slim nên bắt đầu với **30 to 60** và **Launch Render Size 1080p**, rồi tăng dần độ phân giải.
+PS5 thường và Slim nên bắt đầu với **30 to 60** và **Launch Render Size 1080p**, rồi tăng dần độ phân giải. Bảng cài đặt
+riêng cho [Slim](docs/HUONG_DAN_CAI_DAT.md#ps5-slim-và-ps5-thường) và [PS5 Pro](docs/HUONG_DAN_CAI_DAT.md#ps5-pro).
 
 ## Lossless Scaling (LSFG 4.0)
 

@@ -38,32 +38,74 @@ Làm bản LSFG 4 thì cần thêm máy tính Windows và một phần mềm FTP
 3. Trong thư mục vừa mở có tệp `Lossless.dll`. Để nguyên ở đó, chỉ cần nhớ chỗ.
 4. Kiểm tra phiên bản: bấm chuột phải vào tệp > **Properties** > thẻ **Details**. Dòng **File version** phải là **3.3.0.0**.
 
-## Bước 3. Tạo `lsfg4.ngp`
+## Bước 3. Chuyển `Lossless.dll` thành `lsfg4.ngp`
 
-1. Mở [trang tạo gói](https://swordpdf.github.io/ps5-fgng/builder/) bằng Chrome hoặc Edge. Tệp được xử lý ngay trong trình duyệt, không gửi đi đâu.
-2. Ở **Output resolution**, chọn đúng độ phân giải PS5 đang xuất ra màn hình. Xem trên PS5: Settings > Screen and Video > Video Output > Resolution. Chọn sai thì gói không chạy.
-3. Kéo **Flow scale** theo máy của bạn:
+PS5 không đọc được tệp `.dll` của Windows. Trang tạo gói lấy 32 shader tạo khung hình trong `Lossless.dll`, dịch sang mã của
+PS5 rồi đóng thành một tệp nhỏ là `lsfg4.ngp`:
 
-   | Mức | Bộ nhớ (ở 4K) | Nên dùng khi |
-   | --- | --- | --- |
-   | **25 %** | khoảng 26 MB | PS5 thường, PS5 Slim, ưu tiên mượt |
-   | **33 %** | khoảng 34 MB | muốn cân bằng |
-   | **50 %** | khoảng 62 MB | PS5 Pro, ưu tiên khung hình tạo ra chính xác hơn |
+```
+Lossless.dll (máy tính)  →  trang tạo gói  →  lsfg4.ngp  →  FTP  →  /data/ps5-fg-ng/ (PS5)
+```
 
-   Đừng kéo vào vùng gạch sọc: chưa máy nào chạy thử mức đó.
+**3.1. Mở trang.** Vào [trang tạo gói](https://swordpdf.github.io/ps5-fgng/builder/) bằng Chrome hoặc Edge trên máy tính,
+chờ đến khi thấy dòng **Ready. Choose your Lossless.dll.** Tệp được xử lý ngay trong trình duyệt, không gửi đi đâu.
 
-   <img src="readme/hd-1-chon.webp" alt="Bước 1 của trang tạo gói: chọn 4K, Flow scale 25 %, rồi thả Lossless.dll vào khung" width="620">
+**3.2. Chọn Output resolution.** Chọn đúng độ phân giải PS5 đang xuất ra màn hình. Xem trên PS5: Settings > Screen and
+Video > Video Output > Resolution. Mỗi gói chỉ chạy ở đúng độ phân giải của nó. Gói 1440p và 1080p chưa ai chạy thử trên máy thật.
 
-4. Kéo `Lossless.dll` thả vào khung **Drop Lossless.dll here**, hoặc bấm vào khung để chọn tệp.
-5. Chờ khoảng 10 giây đến khi hiện **Done. Your pack is ready.**
+**3.3. Kéo Flow scale.** Số càng cao thì bắt chuyển động càng chính xác, nhưng càng tốn bộ nhớ và GPU.
 
-   <img src="readme/hd-2-xong.webp" alt="Trang báo Done. Your pack is ready, cả 32 ô đã sáng" width="620">
+| Mức | Bộ nhớ (ở 4K) | Nên dùng khi |
+| --- | --- | --- |
+| **25 %** | khoảng 26 MB | PS5 thường, PS5 Slim |
+| **33 %** | khoảng 34 MB | PS5 Pro khi muốn nhẹ hơn, hoặc Slim khi muốn thử nét chuyển động hơn |
+| **50 %** | khoảng 62 MB | PS5 Pro |
 
-6. Bấm **Download lsfg4.ngp**. Phải có dòng **the checked pack, byte for byte** màu xanh.
+Đừng kéo vào vùng gạch sọc: chưa máy nào chạy thử mức đó.
 
-   <img src="readme/hd-3-luu.webp" alt="Khung Save it với nút Download lsfg4.ngp" width="620">
+<img src="readme/hd-1-chon.webp" alt="Bước 1 của trang tạo gói: chọn 4K, Flow scale 25 %, rồi thả Lossless.dll vào khung" width="620">
+
+**3.4. Đưa `Lossless.dll` vào.** Kéo tệp từ thư mục ở bước 2 thả vào khung **Drop Lossless.dll here**. Không kéo được thì bấm
+vào khung, dán đường dẫn thư mục đó vào ô địa chỉ rồi chọn tệp.
+
+**3.5. Chờ khoảng 10 giây.** Trang chạy lần lượt ba việc, xong việc nào thì ô đó sáng xanh:
+
+1. **Check the DLL**: kiểm tra đúng bản Lossless Scaling chưa.
+2. **Translate and compile 32 shaders**: dịch từng shader, 32 ô nhỏ sáng dần.
+3. **Write and check the pack**: đóng gói và so với bản chuẩn.
+
+Xong thì hiện **Done. Your pack is ready.**
+
+<img src="readme/hd-2-xong.webp" alt="Trang báo Done. Your pack is ready, cả 32 ô đã sáng" width="620">
+
+**3.6. Tải về.** Phải có dòng **the checked pack, byte for byte** màu xanh, rồi bấm **Download lsfg4.ngp**.
+
+<img src="readme/hd-3-luu.webp" alt="Khung Save it với nút Download lsfg4.ngp" width="620">
 
 Tên tệp phải đúng là `lsfg4.ngp`. Nếu trình duyệt lưu thành `lsfg4 (1).ngp`, hãy đổi lại.
+
+**3.7. Kiểm tra tệp (nên làm).** Bấm chuột phải vào tệp > Properties, so dòng **Size** với bảng này. Gói 4K phải đúng từng byte:
+
+| Gói 4K | Kích thước | SHA-256 bắt đầu bằng |
+| --- | --- | --- |
+| 25 % | 429.580 byte | `fc3bd9491dc22151` |
+| 33 % | 429.580 byte | `2208c528f2a3ac5a` |
+| 50 % | 434.172 byte | `7c1cb46ecbb12c69` |
+
+Gói 25 % và 33 % dài bằng nhau, chỉ SHA-256 phân biệt được. Cách xem: mở PowerShell trong thư mục chứa tệp, chạy `Get-FileHash .\lsfg4.ngp`.
+
+**Muốn đổi mức khác?** Trang vẫn đang mở thì chỉ cần kéo Flow scale rồi tải lại, không phải thả `Lossless.dll` lần nữa. Các gói
+đều trùng tên, nên để mỗi mức trong một thư mục riêng, ví dụ `4K-25\lsfg4.ngp` và `4K-33\lsfg4.ngp`.
+
+**Trang báo lỗi:**
+
+| Dòng báo | Nghĩa là |
+| --- | --- |
+| `This is not a Windows DLL` | Chọn nhầm tệp, hoặc tệp tải về bị hỏng. |
+| `This file has none of the frame generation shaders` | Đây không phải `Lossless.dll` có LSFG 4.0. |
+| `This Lossless.dll is not the build the builder was made for` | Sai phiên bản. Cần 3.3.0.0, cập nhật Lossless Scaling trong Steam. |
+| `a part of the page did not load` | Mạng chập chờn. Tải lại trang bằng Ctrl + F5. |
+| `The pack came out DIFFERENT` | Gói không khớp bản chuẩn. Đừng dùng, tải lại trang và làm lại. |
 
 ## Bước 4. Chép `lsfg4.ngp` vào PS5
 
@@ -78,6 +120,7 @@ Tên tệp phải đúng là `lsfg4.ngp`. Nếu trình duyệt lưu thành `lsfg
    ```
    /data/ps5-fg-ng/lsfg4.ngp
    ```
+5. So kích thước tệp trên PS5 với tệp trên máy tính. Hai số phải bằng nhau; lệch là chép hỏng, hãy chép lại.
 
 Không quen dùng FileZilla thì mở Command Prompt ở thư mục chứa tệp và chạy lệnh này:
 
@@ -98,18 +141,53 @@ Khởi động lại PS5 thì phải gửi lại tệp `.elf`. Muốn tự độ
 
 ## Bước 6. Chỉnh trong game
 
-Bấm tạm dừng > **Settings** > **FGNG Settings**.
+Bấm tạm dừng > **Settings** > **FGNG Settings**. Để **Preset = Auto** trước, rồi chỉ đổi các mục trong bảng của máy bạn. Mục
+không có trong bảng thì để nguyên.
 
-| Mục | PS5 thường, Slim | PS5 Pro |
+### PS5 Slim và PS5 thường
+
+| Mục | Khuyên dùng | Nét hơn | TV 120 Hz có VRR |
+| --- | --- | --- | --- |
+| Flow scale của gói | 25 % | 25 % | 25 % |
+| Frame Rates | **30 to 60** | 30 to 60 | 40 to 120 |
+| Generator | **MOTION** | MOTION | MOTION |
+| Launch Render Size | **1080p** | 1188p, ổn thì lên 1260p | 1080p |
+| Đã chạy thử | **Có**, trên Slim: giữ 30 → 60, không khựng | Chưa thử đúng mức này | Tác giả gốc đã thử, với gói 50 % |
+
+Đừng để **As shipped** với bản LSFG 4 trên các máy này: tác giả gốc đo ở 1440p với gói 50 %, game chỉ còn 24 đến 26 FPS.
+
+### PS5 Pro
+
+| Mục | TV 120 Hz | TV 60 Hz | Nhẹ máy nhất |
+| --- | --- | --- | --- |
+| Flow scale của gói | 50 %, tụt FPS thì 33 % | 50 % | không dùng gói |
+| Frame Rates | **40 to 120** | 30 to 60 | 40 to 120 |
+| Generator | **MOTION** | MOTION | FSR3 |
+| Upscaler (PS5 Pro) | **Auto**, tự là PSSR 35 % | Auto, tự là PSSR của game | Auto |
+| Graphics (PS5 Pro) | **Auto**, tự là mức PS5 | Auto, tự là mức PS5 Pro | Auto |
+| Launch Render Size | **As shipped** | As shipped | As shipped |
+| Đã chạy thử | Tác giả gốc: hơn một giờ, game đạt 34 đến 38 FPS nên TV nên có VRR | Tác giả gốc, bật HDR: thỉnh thoảng giật, menu vỡ hình | Chưa thử đúng bộ này |
+
+Bản psvh1 chưa chạy thử trên PS5 Pro, nên bảng này dựa trên số đo của tác giả gốc và các preset có sẵn. Bạn nào chạy rồi
+thì báo kết quả giúp nhé.
+
+### Các mục khác, cho cả hai máy
+
+| Mục | Nên để | Ghi chú |
 | --- | --- | --- |
-| Generator | MOTION | MOTION |
-| Frame Rates | 30 to 60 | 40 to 120 nếu màn hình có 120 Hz, không thì 30 to 60 |
-| Launch Render Size | 1080p | As shipped |
+| UI Masks | On | Giữ chữ trên màn hình nét khi dùng MOTION và FSR3 thường. LSFG 4 không dùng mục này. |
+| HDR Output | Found by itself | Menu vỡ hình thì tắt HDR trong cài đặt của PS5. |
+| Sharpening | 0 | Thích nét hơn thì thử 40. |
+| Anti-Lag | Off, bật nếu thấy trễ tay cầm | Giảm khoảng 11 ms trên PS5 thường, đo với FSR3. |
+| Frame Queue | 2 | Để 1 thì ít trễ hơn nhưng dễ lặp hình. |
+| FPS Counter | Frame rates lúc chỉnh, xong thì Off | R là khung hình của game, T là khung hình lên màn hình. |
+
+**Cách tự dò mức hợp máy:** bật FPS Counter, lái xe trong thành phố vài phút. Số **R** phải giữ sát 30 (hoặc 40 với 40 to 120).
+Giữ được thì tăng Launch Render Size một mức. Tụt thì hạ một mức, hoặc dùng gói có Flow scale thấp hơn.
 
 - Với bản LSFG 4, để **Generator = MOTION** thì LSFG 4 mới chạy. FSR3 vẫn là FSR3.
-- Dòng có chữ **Next start** chỉ có tác dụng sau khi đóng và mở lại game.
-- Muốn nét hơn, tăng Launch Render Size lên 1116p, 1188p rồi 1260p, mỗi lần một mức.
 - Không có mục nào tên "LSFG" hay "Lossless". Bản LSFG 4 thay chỗ MOTION, nên cứ chọn **MOTION**.
+- Dòng có chữ **Next start** chỉ có tác dụng sau khi đóng và mở lại game.
 - Chỉnh bằng điện thoại: bấm tạm dừng, quét mã QR ở góc dưới bên phải màn hình TV. Nếu trang báo **Read only**, nhập mã 6 số hiện dưới mã QR rồi bấm **Unlock**.
 
 ## Bước 7. Kiểm tra LSFG 4 đã chạy chưa

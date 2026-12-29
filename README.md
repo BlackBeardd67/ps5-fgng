@@ -69,7 +69,8 @@ You need a jailbroken PS5 or PS5 Pro with an ELF loader on port 9021, **ShadowMo
 Send the file again after the console restarts. **Updating**, also from the official FGNG: close the game and send the new
 file; your settings are kept. **Coming from ps5-mvfg:** take it out of your autoload and restart the console first.
 
-On a base PS5, start with **30 to 60** and **Launch Render Size 1080p**, then raise the size step by step.
+On a base PS5 or Slim, start with **30 to 60** and **Launch Render Size 1080p**, then raise the size step by step. On a Pro,
+**Auto** is a good start: 40 to 120 with PSSR 35 % on a 120 Hz screen.
 
 ## Lossless Scaling (LSFG 4.0)
 
