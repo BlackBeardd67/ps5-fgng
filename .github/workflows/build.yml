@@ -1,0 +1,74 @@
+name: Build ps5-fg-ng-ultrawide (14.23-14.42 + 01.003.001 + LSFG4)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout ps5-fgng-ultrawide
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential python3 python3-mako python3-yaml \
+            glslang-tools spirv-tools \
+            clang lld llvm meson ninja-build \
+            unzip curl git ca-certificates
+
+      - name: Setup ps5-payload-sdk v0.50 with 14.23-14.42 CRT (latest HEAD)
+        run: |
+          mkdir -p "$RUNNER_TEMP/sdk"
+          curl -fsSL -o "$RUNNER_TEMP/sdk.zip" \
+            https://github.com/ps5-payload-dev/sdk/releases/download/v0.50/ps5-payload-sdk.zip
+          unzip -q "$RUNNER_TEMP/sdk.zip" -d "$RUNNER_TEMP/sdk"
+          SDK_DIR="$(dirname "$(find "$RUNNER_TEMP/sdk" -name prospero-clang -type f | head -n 1)")/.."
+          SDK_DIR="$(cd "$SDK_DIR" && pwd)"
+          git clone --depth 1 https://github.com/ps5-payload-dev/sdk.git "$RUNNER_TEMP/sdk-src"
+          make -C "$RUNNER_TEMP/sdk-src/crt" \
+            CC=clang LD=ld.lld AR=llvm-ar DESTDIR="$SDK_DIR" install
+          echo "PS5_PAYLOAD_SDK=$SDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Build opengnm-psbc (pinned shader compiler)
+        run: |
+          git clone --depth 1 https://github.com/darkxex/ps5-opengl.git "$RUNNER_TEMP/ps5-opengl"
+          cd "$RUNNER_TEMP/ps5-opengl"
+          mkdir -p third_party
+          git clone https://github.com/PS4-OpenGNM/opengnm-psbc.git third_party/opengnm-psbc
+          git -C third_party/opengnm-psbc checkout a92a1228ea3a64e4be9f0e61c2a65a5aa7ffed92
+          git -C third_party/opengnm-psbc apply --index "$PWD/toolchain/opengnm-psbc-ps5.patch"
+          git clone https://github.com/PS4-OpenGNM/opengnm.git third_party/opengnm
+          git -C third_party/opengnm checkout 4b295ca54c82c83acf308d1c646a2dfa9ae57350
+          git clone https://github.com/KhronosGroup/SPIRV-Headers.git third_party/SPIRV-Headers
+          git -C third_party/SPIRV-Headers checkout 0d25db97cb9b8f725e4c95e4553001710e7fc39d
+          git clone https://github.com/KhronosGroup/Vulkan-Headers.git third_party/Vulkan-Headers
+          git -C third_party/Vulkan-Headers checkout b51f6b865c18fc5b33990d12f75e8dfd672cede6
+          python3 tools/fetch-sources.py --verify-psbc || true
+          bash toolchain/build-opengnm-psbc.sh
+          echo "PSBC_DIR=$PWD/third_party/opengnm-psbc" >> "$GITHUB_ENV"
+
+      - name: Build ps5-fg-ng (gen, shaders, core, loader)
+        run: |
+          make gen
+          make -j"$(nproc)" ngsc PSBC_DIR="$PSBC_DIR"
+          make -j"$(nproc)" shaders PSBC_DIR="$PSBC_DIR"
+          make -j"$(nproc)" core PSBC_DIR="$PSBC_DIR"
+          make -j"$(nproc)" loader PS5_PAYLOAD_SDK="$PS5_PAYLOAD_SDK"
+          mkdir -p out
+          cp build/release/ps5-fg-ng.elf out/ps5-fg-ng-psvh1-uw-lsfg4.elf
+          cp build/debug/ps5-fg-ng.elf out/ps5-fg-ng-psvh1-uw-lsfg4-debug.elf
+          (cd out && sha256sum *.elf > SHA256SUMS.txt)
+          ls -lh out
+
+      - name: Upload ELF artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps5-fg-ng-psvh1-uw-lsfg4
+          path: out/*
