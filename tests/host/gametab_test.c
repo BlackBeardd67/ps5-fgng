@@ -329,7 +329,8 @@ static const struct {
     const char *opt[5];
 } steppers[] = {
     { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },
-    { "mode", 0x047a381f, 4, 0, { 0x16d2d2a8, 0x5e35197b, 0xe36aa248, 0x86f0b991 }, { "30 to 60", "40 to 120", "60 to 120", "Unlocked" } },
+    { "mode", 0xb3d8d3f0, 5, 0, { 0x21e7915e, 0x579cfcc8, 0x456b5865, 0x772e3bde, 0x8c65664c },
+      { "30 to 60", "40 to 120", "60 to 120", "Unlocked", "30 to 120" } },
     { "color", 0x689e28e5, 4, 0, { 0x359d404f, 0x0e9fa605, 0xf6324477, 0xae440ed2 }, { "Off", "Subtle", "Vivid", "Cinema" } },
     { "hud", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "By the game's UI mark", "Always", "None" } },
     { "ui_masks", 0x483c77f4, 3, 0, { 0x64c5ae15, 0xf99540c8, 0xe50dd3d4 }, { "Off", "On", "On, UI magenta" } },
@@ -340,7 +341,7 @@ static const struct {
     { "upscaler", 0x6959b361, 5, 1, { 0x4d9e65d0, 0x57242f20, 0x72934c22, 0x852572c6, 0xd3811004 }, { "Auto", "PSSR as shipped", "PSSR 35 %", "PSSR 50 %", "Game TAA" } },
     { "graphics", 0x9596cb17, 3, 1, { 0xe0f54dd7, 0x86edef8f, 0xdce71386 }, { "Auto", "PS5", "PS5 Pro" } },
     { "render", 0x3726cccf, 5, 1, { 0xca4db2f6, 0xf6b3594b, 0x993e1677, 0x288a1603, 0x0ae812bf }, { "As shipped", "1260p", "1188p", "1116p", "1080p" } },
-    { "shadows", 0xb3d8d3f0, 3, 1, { 0x21e7915e, 0x579cfcc8, 0x456b5865 }, { "Auto", "On", "The game's own" } },
+    { "shadows", 0x047a381f, 3, 1, { 0x16d2d2a8, 0x5e35197b, 0xe36aa248 }, { "Auto", "On", "The game's own" } },
     { "weather", 0x03251294, 4, 1, { 0x76464362, 0xf4f62efa, 0xb201e8e5, 0xb5e3d8b2 }, { "As shipped", "Dynamic", "Story fix", "Classic fix" } },
     { "fov", 0xba02916a, 5, 1, { 0xf452850b, 0x1f20daa7, 0x50eebe42, 0xc3c9a40a, 0x928bc18f }, { "The game's own", "110 %", "120 %", "130 %", "140 %" } },
     { "xml_patches", 0x90ae5fa7, 3, 1, { 0xe1c78eb3, 0x14691d22, 0x7e7ab41a }, { "None", "All in the folder", "Also PS Patch System's" } },
@@ -649,7 +650,7 @@ static void happy_path(void)
             added += steppers[k].added;
             in_block += r->space;
         }
-        EXPECT(listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66);
+        EXPECT(listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 67);
         EXPECT(!row("sharpen")->list && !row("queue")->list && row("queue")->min == 1 && row("queue")->max == 4);
     }
     /* the second tab's row titles (games/gta6/graphics_titles.py): the game's PS5 text data has none for them */
@@ -792,8 +793,8 @@ static void happy_path(void)
     EXPECT(options ? strstr(status, "game_menu_lists=") && !strstr(status, "game_menu_lists=none")
                    : strstr(status, "game_menu_lists=none: named rows show a number") != NULL);
     /* the block is live: every Stepper row is on, by name and list id (the console's screen check reads this line) */
-    EXPECT(strstr(status, "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, "
-                          "generator 0x2db6307e, ") && strstr(status, ", render 0x3726cccf, fps_counter 0x946b57e2, shadows 0xb3d8d3f0, ") && strstr(status, ", vi_dismember 0x6d126853\n") &&
+    EXPECT(strstr(status, "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0xb3d8d3f0, "
+                          "generator 0x2db6307e, ") && strstr(status, ", render 0x3726cccf, fps_counter 0x946b57e2, shadows 0x47a381f, ") && strstr(status, ", vi_dismember 0x6d126853\n") &&
            !strstr(status, "more in NG's menu block, not on"));
 
     /* the loader sent again while the game runs: it takes the rows over where they are, writes nothing new; the

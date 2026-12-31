@@ -1912,7 +1912,7 @@ def refused(f):
 # the other ten are new and wait for it
 SHIPPED_STEPPERS = {
     "generator": (0x2DB6307E, ["MOTION", "FSR3"]),
-    "mode": (0x047A381F, ["30 to 60", "40 to 120", "60 to 120", "Unlocked"]),
+    "mode": (0xB3D8D3F0, ["30 to 60", "40 to 120", "60 to 120", "Unlocked", "30 to 120"]),
     "color": (0x689E28E5, ["Off", "Subtle", "Vivid", "Cinema"]),
     "hud": (0x12CE3FA6, ["By the game's UI mark", "Always", "None"]),
     "ui_masks": (0x483C77F4, ["Off", "On", "On, UI magenta"]),
@@ -1925,7 +1925,7 @@ NEW_STEPPERS = {
     "upscaler": (0x6959B361, ["Auto", "PSSR as shipped", "PSSR 35 %", "PSSR 50 %", "Game TAA"]),
     "graphics": (0x9596CB17, ["Auto", "PS5", "PS5 Pro"]),
     "render": (0x3726CCCF, ["As shipped", "1260p", "1188p", "1116p", "1080p"]),
-    "shadows": (0xB3D8D3F0, ["Auto", "On", "The game's own"]),
+    "shadows": (0x047A381F, ["Auto", "On", "The game's own"]),
     "weather": (0x03251294, ["As shipped", "Dynamic", "Story fix", "Classic fix"]),
     "fov": (0xBA02916A, ["The game's own", "110 %", "120 %", "130 %", "140 %"]),
     "xml_patches": (0x90AE5FA7, ["None", "All in the folder", "Also PS Patch System's"]),
@@ -1983,8 +1983,8 @@ def check_borrowed(tool, toolpath, table, gamedir, game, vi):
     expect("Other sizes show as As shipped." in byp["render"]["desc"], "the unoffered values said")
     # no two rows share a list or a key
     used = [k for r in plain for k, _ in r["options"]]
-    expect(len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 66,
-           "one list per row, every option key once (66 options)")
+    expect(len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 67,
+           "one list per row, every option key once (67 options)")
     # every list id the game's own row attributes name is refused (runs/listprobe.py STATIC: 59 with on/off), and the
     # five more: four of the member constructor, one whose keys a game tab's rows show as titles
     expect(len(set(game["LISTS_TAKEN"])) == len(game["LISTS_TAKEN"]) == 64 and
@@ -2164,10 +2164,10 @@ def check_borrowed(tool, toolpath, table, gamedir, game, vi):
                 expect(words[1] == words[5] == words[6] == 0 and words[0] != game["KIND_STEPPER"] and r["list"] == 0,
                        f"build{'' if on else ' without lists'}: {r['name']} ({where}): no list, the game's number or toggle")
         if on:
-            expect(consts["list_texts"] == 66 and consts["texts"] == len(mm["table"]) == len(mm["texts"]) + len(mm["gtexts"]),
-                   "build: the 66 option texts counted")
+            expect(consts["list_texts"] == 67 and consts["texts"] == len(mm["table"]) == len(mm["texts"]) + len(mm["gtexts"]),
+                   "build: the 67 option texts counted")
         else:
-            expect(not any(isinstance(k, int) for k, _ in mm["texts"]) and len(mm["table"]) == len(m["table"]) - 66,
+            expect(not any(isinstance(k, int) for k, _ in mm["texts"]) and len(mm["table"]) == len(m["table"]) - 67,
                    "build without lists: no option text, the rest as with them")
             expect(mm["code"] == m["code"] or len(mm["code"]) <= len(m["code"]), "build without lists: the code no larger")
 

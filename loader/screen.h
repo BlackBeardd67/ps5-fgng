@@ -125,7 +125,8 @@ int ng_screen_output(char *out, size_t cap, const struct ng_screen_run *s);
 int ng_screen_grid(char *out, size_t cap, int vrr, double game_ms);
 
 /* What holds this start below the mode set, the first that holds (status.txt added_why=; ng_screen_added) */
-enum ng_added_why { NG_ADDED_NOT_YET, NG_ADDED_AS_SET, NG_ADDED_RUN, NG_ADDED_DISPLAY, NG_ADDED_MIX, NG_ADDED_RATE, NG_ADDED_LIMIT };
+enum ng_added_why { NG_ADDED_NOT_YET, NG_ADDED_AS_SET, NG_ADDED_RUN, NG_ADDED_DISPLAY, NG_ADDED_MIX, NG_ADDED_RATE, NG_ADDED_LIMIT,
+                     NG_ADDED_PACK /* 30 to 120 set, 30 to 60 runs: what its three added frames need is not there */ };
 
 /* status.txt: the line added_why=, every decision that holds this start below the mode set, the first in *head (enum
  * ng_added_why; head may be NULL). Returns the length written (< cap), 0 when it does not fit */
@@ -154,8 +155,8 @@ int ng_screen_note(char *out, size_t cap, const struct ng_screen_run *s);
  * stage ended as at a pause (core/show.c change_step: its memory check, the 120 Hz request, the display measured
  * again, the mode and the frame limit it decides by); the answer (ng_change_answer); then the game's frame limit as a
  * start made for the mode now would leave it (ng_change_limit), the screen kept, the notification (ng_change_note) and
- * status.txt mode_change= (ng_change_status). Unlocked, to or from it, waits for the next start: the core decides it
- * once for its life (core/show.c show_first_rate). So do the upscaler's and graphics' autos, which are code patches of
+ * status.txt mode_change= (ng_change_status). Unlocked and 30 to 120, to or from them, wait for the next start: the core
+ * decides Unlocked once for its life (core/show.c show_first_rate), and 30 to 120's eight blocks are taken at a start. So do the upscaler's and graphics' autos, which are code patches of
  * the launch */
 struct ng_change {
     int asked;                  /* the mode asked of the core, -1 = none waits */
@@ -180,7 +181,7 @@ struct ng_change {
 enum ng_change_next {
     NG_CHANGE_NEXT_NONE,     /* the setting is the mode the start runs */
     NG_CHANGE_NEXT_START,    /* waits for the next game start: mode_now=0 */
-    NG_CHANGE_NEXT_UNLOCKED, /* waits for the next game start: to or from Unlocked */
+    NG_CHANGE_NEXT_UNLOCKED, /* waits for the next game start: to or from Unlocked or 30 to 120 */
     NG_CHANGE_NEXT_REFUSED,  /* the core refused this setting: not asked again until the setting changes */
     NG_CHANGE_NEXT_ASK,      /* ask the core now */
     NG_CHANGE_NEXT_WAIT,     /* asked, the core's answer not in yet */

@@ -1267,8 +1267,6 @@ look:
     l.fn_register = original;
     l.direct_end = (uint64_t)sceKernelGetDirectMemorySize();
     l.block_bytes = game->display_bytes;
-    l.blocks_want = budget_ok ? NG_LAUNCH_BLOCKS : 0; /* no room made in the game: nothing is taken */
-    l.display_want = NG_LAUNCH_SHOWN;
 
     uint8_t stub[0x1000];
     if (ng_regstub_bin_len > sizeof stub)
@@ -1324,8 +1322,10 @@ look:
     const int run = ng_mode_launch(mode, screen);
     const int lift = ng_mode_lifts(run), hz120 = ng_mode_asks_120hz(run);
     r->mode_launch = run;
+    l.blocks_want = budget_ok && budget_n ? ng_launch_blocks_for(run) : 0; /* no room made in the game: nothing is taken */
+    l.display_want = ng_launch_display_for(run);
     /* a mode above 30 FPS or Unlocked: the game's frame limit lifted (every place as expected, or none); 120 Hz asked
-     * for in the two modes that add frames at 120 */
+     * for in the three modes that add frames at 120 */
     int unlock_n = 0, unlock_ok = lift;
     for (; unlock_ok && unlock_n < 4 && game->unlock[unlock_n].at; unlock_n++) {
         uint8_t have[8];

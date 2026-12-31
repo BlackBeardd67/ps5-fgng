@@ -169,8 +169,9 @@ person and scopes were right on a PS5 Pro (1.0.0-beta5).
     moved UI in cyan.
 
   An LSFG-only build of FGNG is planned as a separate build.
-- **Frame rates** (`mode`): 30 to 60, 40 to 120 (two added frames), 60 to 120. The two 120 modes need a 120 Hz
-  screen; NG asks for 120 Hz output and lifts the game's frame limit itself. Picked while the game runs on a screen
+- **Frame rates** (`mode`): 30 to 60, 40 to 120 (two added frames), 60 to 120, 30 to 120 (`mode=4`, three added
+  frames, with the LSFG 4 pack only: docs/LSFG4.md). The 120 modes need a 120 Hz screen; NG asks for 120 Hz output
+  and lifts the game's frame limit itself (not in 30 to 120: the game keeps its own 30 FPS lock). Picked while the game runs on a screen
   without 120 Hz, the row goes back at once (see Known issues). Unlocked (`mode=3`, ps5-mvfg's
   UNLOCKED): no added frames, the frame limit lifted and the game's own frames shown as fast as the game makes them;
   the text layer still draws on them. A change in the game's own graphics settings sets the game's 30 FPS lock again;

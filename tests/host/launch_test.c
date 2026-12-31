@@ -28,6 +28,7 @@ typedef uint64_t (*reg_entry)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, 
 
 static int allocs, maps, unmaps, releases, refuse_alloc_at, refuse_map_at, refuse_big;
 static int64_t held; /* bytes of direct memory out */
+static int64_t went_back[16]; /* the physical addresses given back, in order */
 static struct record seen[16];
 static int seen_count, reg_calls;
 static uint64_t seen_args[4];
@@ -60,7 +61,8 @@ static int32_t fake_munmap(void *at, uint64_t bytes)
 }
 static int32_t fake_release(int64_t phys, uint64_t bytes)
 {
-    (void)phys;
+    if (releases < 16)
+        went_back[releases] = phys;
     releases++;
     held -= (int64_t)bytes;
     return 0;
@@ -219,6 +221,45 @@ int main(int argc, char **argv)
     EXPECT(ng_launch_120hz(l) == 1 && ng_mode_run(1, l) == 1 && ng_mode_run(2, l) == 2);
     rc = entry(7, 0, 0, (uint64_t)(uintptr_t)game, 2, (uint64_t)(uintptr_t)attr, 0, 0);
     EXPECT(rc == 0 && output_calls == 2 && l->expand_calls == 2);
+    /* 6b. 30 to 120: eight blocks, six of them appended (0, 1, 4, 5, 6, 7), the last two's addresses at the block's end */
+    EXPECT(ng_launch_blocks_for(NG_MODE_30_TO_120) == 8 && ng_launch_display_for(NG_MODE_30_TO_120) == 6 &&
+           ng_launch_blocks_for(1) == 6 && ng_launch_display_for(1) == 4 && ng_launch_blocks_for(0) == 6 && ng_launch_display_for(0) == 4);
+    start(argv[1]);
+    l->blocks_want = 8, l->display_want = 6;
+    rc = entry(7, 0, 0, (uint64_t)(uintptr_t)game, 2, (uint64_t)(uintptr_t)attr, 0, 0);
+    EXPECT(rc == 0 && seen_count == 8 && l->blocks == 8 && l->expanded == 1 && l->first_index == 2 && allocs == 8 && releases == 0);
+    for (uint32_t i = 0; i < 6; i++)
+        EXPECT(ng_launch_shown(i) == (i < 2 ? i : i + 2) && ng_launch_block(l, ng_launch_shown(i)) &&
+               seen[2 + i].data == ng_launch_block(l, ng_launch_shown(i)) && seen[2 + i].meta == 1);
+    EXPECT(l->more_at[0] == ng_launch_block(l, 6) && l->more_at[1] == ng_launch_block(l, 7) && !ng_launch_block(l, 8));
+    EXPECT(ng_launch_shown_count(l->display_want, l->blocks) == 6);
+    /* the seventh or the eighth refused, or not mapped: the first six stay (40 to 120's count), nothing else does, and
+     * what goes back is that memory */
+    for (int at = 7; at <= 8; at++)
+        for (int map = 0; map < 2; map++) {
+            start(argv[1]);
+            l->blocks_want = 8, l->display_want = 6;
+            *(map ? &refuse_map_at : &refuse_alloc_at) = at;
+            rc = entry(7, 0, 0, (uint64_t)(uintptr_t)game, 2, (uint64_t)(uintptr_t)attr, 0, 0);
+            refuse_alloc_at = refuse_map_at = 0;
+            EXPECT(rc == 0 && l->blocks == 6 && seen_count == 6 && l->expanded == 1 && held == 6 * (int64_t)l->block_bytes);
+            EXPECT(l->take_rc == (int32_t)(map ? 0x80020016 : 0x80020023) && !l->more_at[0] && !l->more_at[1] && unmaps == at - 7);
+            EXPECT(releases == at - 7 + map);
+            for (int i = 0; i < releases; i++)
+                EXPECT(went_back[i] == 0x100000000ll * (at - i - !map));
+            for (uint32_t i = 0; i < 6; i++)
+                EXPECT(l->block_at[i] && l->block_phys[i]);
+            EXPECT(ng_launch_shown_count(l->display_want, l->blocks) == 4);
+        }
+    /* one of the first six refused: none stays, as in every mode */
+    start(argv[1]);
+    l->blocks_want = 8, l->display_want = 6;
+    refuse_alloc_at = 6;
+    rc = entry(7, 0, 0, (uint64_t)(uintptr_t)game, 2, (uint64_t)(uintptr_t)attr, 0, 0);
+    refuse_alloc_at = 0;
+    EXPECT(rc == 0 && l->blocks == 0 && seen_count == 2 && l->expanded == 0 && held == 0 && releases == 5 && unmaps == 5);
+    for (uint32_t i = 0; i < 6; i++)
+        EXPECT(!l->block_at[i] && !l->block_phys[i]);
     /* a screen without 120 Hz: asked, not requested; a 120 Hz mode runs as 30 to 60 */
     start(argv[1]);
     l->blocks_want = 6, l->display_want = 4;

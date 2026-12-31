@@ -110,7 +110,7 @@ static uint32_t fade(uint32_t rgba, uint32_t alpha)
 
 const char *ti_mode_text(uint32_t mode)
 {
-    return mode == 1 ? "40 TO 120 FPS" : mode == 2 ? "60 TO 120 FPS" : mode == 3 ? "UNLOCKED" : "30 TO 60 FPS";
+    return mode == 1 ? "40 TO 120 FPS" : mode == 2 ? "60 TO 120 FPS" : mode == 3 ? "UNLOCKED" : mode == 4 ? "30 TO 120 FPS" : "30 TO 60 FPS";
 }
 
 const char *ti_banner_text(uint32_t banner)

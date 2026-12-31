@@ -679,7 +679,7 @@ int motion_ready(const uint32_t *buffers, uint32_t count, uint32_t index, int id
         bind_buffer(t, SH_RESOLVE, 3, 0, snap_bytes);
         bind_buffer(t, SH_RESOLVE, 4, keys_at, keys_bytes);
         bind_buffer(t, SH_RESOLVE, 5, field_at, field_bytes);
-        bind_frame(t, SH_RESOLVE, 6, launch->block_at[k], 1);
+        bind_frame(t, SH_RESOLVE, 6, ng_launch_block(launch, k), 1);
         ui_bind(t, sh_of[SH_RESOLVE], 7, ring);
         plan_add(SH_RESOLVE, T_RESOLVE, shown_w, shown_h);
         /* the Guard: the player from the newer frame, over what the resolve wrote. Not over a working picture */
@@ -698,7 +698,7 @@ int motion_ready(const uint32_t *buffers, uint32_t count, uint32_t index, int id
             }
             bind_frame(t, SH_GUARD_APPLY, 3, older, 0);
             bind_frame(t, SH_GUARD_APPLY, 4, launch->game_buffer[index], 0);
-            bind_frame(t, SH_GUARD_APPLY, 5, launch->block_at[k], 1);
+            bind_frame(t, SH_GUARD_APPLY, 5, ng_launch_block(launch, k), 1);
             ui_bind(t, sh_of[SH_GUARD_APPLY], 6, ring);
         }
         flush(ring_table(ring, 0), T_COUNT * TABLE2_STEP);

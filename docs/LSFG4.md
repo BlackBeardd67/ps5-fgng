@@ -123,6 +123,17 @@ the times the pack started again by itself after why 8.
 
 Where the pack cannot run, MOTION runs as without the file, from the same frame or the next.
 
+## 30 to 120
+
+Frame Rates has a row more in this build: 30 to 120 (`mode=4`), three added frames to each frame of the game, all of
+them by the pack. It is picked for the next game start. What it needs, or that start runs as 30 to 60:
+
+- the pack in place, and Generator not FSR3 (30 to 60 also runs in the first seconds, until the pack has started);
+- a 120 Hz screen;
+- game memory for two more frames of NG's at the start: eight in place of six.
+
+The game's own 30 FPS lock is left as it is. status.txt `added_why=` and `mode_run=` say what a start got.
+
 ## What it costs
 
 - Memory: FGNG's GPU block is 4 MiB with the file in place (2 MiB without), and the pack takes its work memory from

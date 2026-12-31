@@ -1658,7 +1658,7 @@ static void test_off_lock(void)
     const uint64_t hz = 1000000000ull, v120 = 8342000, v60 = 16683000;
     char line[256];
     EXPECT(ng_mode_game_fps(0) == 30 && ng_mode_game_fps(1) == 40 && ng_mode_game_fps(2) == 60 && ng_mode_game_fps(3) == 0 &&
-           ng_mode_game_fps(-1) == 0 && ng_mode_game_fps(4) == 0);
+           ng_mode_game_fps(-1) == 0 && ng_mode_game_fps(4) == 30 && ng_mode_game_fps(5) == 0);
     /* 119.88 Hz: 40 FPS every third display frame (25.03 ms), 30 FPS every fourth, 60 FPS every second */
     EXPECT(ng_off_rate(40, v120, v120, v120, 0, hz) == 2 && ng_off_rate(30, v120, v120, v120, 0, hz) == 3 &&
            ng_off_rate(60, v120, v120, v120, 0, hz) == 1);
@@ -2437,7 +2437,7 @@ static void test_step_back(void)
 
 /* A Frame Rates change while the game runs (the switch mode_now; loader/screen.c ng_change_*), in the order loader/main.c
  * mode_change takes it, with the core's side as core/show.c change_step does it: its 120 Hz request into the launch
- * block, then the mode by common/ng_launch.h ng_mode_run_at (core/core.h mode_run). Every change between the 4 modes,
+ * block, then the mode by common/ng_launch.h ng_mode_run_at (core/core.h mode_run). Every change between the first 4 modes,
  * from a start made for each, on a 120 Hz screen and on a 60 Hz one; mode_now=0; the refusals */
 static const char *const change_names[] = { "30 to 60", "40 to 120", "60 to 120", "Unlocked" };
 

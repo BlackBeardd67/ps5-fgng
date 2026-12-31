@@ -59,6 +59,8 @@
  * kept for the four). The game's buffer is small beside a pack's passes (GTA VI: 16,690 to 30,280 words free at
  * this point, a 4K LSFG 4 pack's passes 22,005), so this is what the rest can take at most, not a round number */
 #define ROOM_REST     1536u
+/* ... with three added frames (30 to 120): a fourth pass of the text layer's and a fourth of NG's flips on top */
+#define ROOM_REST_3   1856u
 /* frames in a row with room in the command buffer after which a pack that was stopped for the lack of it starts again
  * (8 seconds of a game at 30 FPS); twice as many after each time it had to stop again, up to RETRY_TWICE times, and
  * from the start again once it ran for twice as long */
@@ -272,8 +274,10 @@ static int start(uint32_t count)
         say(NG_PACK_UNFIT, (uint32_t)file_why, file_detail);
         return 0;
     }
-    /* two added frames only in the mode "40 to 120" (core/show.c), as this start runs it */
-    gens_max = mode_run() == 1 || count > 1 ? 2 : 1;
+    /* three added frames only in the mode "30 to 120", two only in "40 to 120" (core/show.c), as this start runs it: the
+     * pack starts while 30 to 60 still runs in the place of 30 to 120, with one added frame asked for */
+    const int32_t mode = mode_run();
+    gens_max = mode == 4 || count > 2 ? 3 : mode == 1 || count > 1 ? 2 : 1;
     run_w = shown_w, run_h = shown_h;
     r->shown_w = run_w, r->shown_h = run_h;
     const struct ngp_header *const h = (const struct ngp_header *)(gpu + OFF_PACK_FILE);
@@ -379,6 +383,14 @@ void pack_unchosen(void)
     }
 }
 
+/* 30 to 120 (core/show.c four_state): its three added frames are the pack's alone. 0 = it cannot run here (no file, unfit,
+ * refused), 1 = not yet (it has not started, or its memory is being cleared), 2 = its passes run */
+int pack_state(void)
+{
+    const int can = there && state != NG_PACK_REFUSED && state != NG_PACK_UNFIT;
+    return !can ? 0 : work && state == NG_PACK_ON ? 2 : 1;
+}
+
 /* The pack is asked for and cannot run: MOTION, in whose place it stands, runs (core/show.c). Without the file at the start that is so
  * from the first frame on, before anything else is looked at. What start() refuses before it takes anything is known
  * here already, so a pack that cannot run never makes another generator give its memory back for nothing */
@@ -457,7 +469,8 @@ int pack_ready(const uint32_t *buffers, uint32_t count, uint32_t index, int idle
      * longest list of each kind (the state moves after this, and a first frame runs less), a word more for each call
      * of the game's space function (core/util.c put), and ROOM_REST */
     const uint32_t passes = most_real + count * most_added;
-    const uint32_t need = words_real + count * words_added + (passes + EMIT_BATCH - 1) / EMIT_BATCH + ROOM_REST;
+    const uint32_t need = words_real + count * words_added + (passes + EMIT_BATCH - 1) / EMIT_BATCH +
+                          (count > 2 ? ROOM_REST_3 : ROOM_REST);
     int grows;
     uint64_t room = room_of(cb, &grows);
     r->room = room > 0xffffffffu ? 0xffffffffu : (uint32_t)room;
@@ -494,22 +507,23 @@ int pack_ready(const uint32_t *buffers, uint32_t count, uint32_t index, int idle
         ng_graph_restart(&graph);
         r->restarts += r->generated || r->first;
     }
-    struct ng_image newer, older, added[2];
+    struct ng_image newer, older, added[NG_ADDED_MOST];
+    float phase[NG_ADDED_MOST]; /* the added frames' places between the two of the game: even ones */
     ng_image_tiled(&newer, format, shown_w, shown_h); /* 8 or 10 bits a channel (core/hdr.c) */
     older = newer;
     newer.address = launch->game_buffer[index];
     older.address = text_older(index); /* without NG's text: its copy from before the text went in (core/text.c) */
-    for (uint32_t j = 0; j < count && j < 2; j++) {
+    for (uint32_t j = 0; j < count && j < NG_ADDED_MOST; j++) {
         added[j] = newer;
-        added[j].address = launch->block_at[buffers[j]];
+        added[j].address = ng_launch_block(launch, buffers[j]);
+        phase[j] = (float)(int32_t)(j + 1) / (float)(int32_t)(count + 1);
     }
-    const float phase[2] = { count == 2 ? 1.0f / 3.0f : 0.5f, 2.0f / 3.0f };
     /* the scratch: the first added frame's buffer; the frame's list runs before the list that writes that frame. A
-     * first frame shows the mix in that buffer (core/show.c): with two added frames the scratch is the turn's second
+     * first frame shows the mix in that buffer (core/show.c): with more than one the scratch is the turn's second
      * buffer then, which nothing shows; with one there is no other, and the store lands on the mix (a pack that
      * stores a copy of the newer frame there shows that frame twice, once) */
     const int first = graph.frames == 0;
-    const struct ng_graph_io io = { &newer, &older, &added[first && count == 2 ? 1 : 0], added, phase, count };
+    const struct ng_graph_io io = { &newer, &older, &added[first && count > 1 ? 1 : 0], added, phase, count };
     uint8_t *const fixed = gpu + OFF_PACK;
     const uint32_t n = ng_graph_frame(&graph, fixed, (uint64_t)(uintptr_t)fixed, &io);
     if (!n) { /* never: the images are the pack's frame size (start) */

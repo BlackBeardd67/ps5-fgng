@@ -11,7 +11,8 @@
 #include "../common/ng_pad.h"
 
 /* --- M2b and M2c: NG's own frames on screen ---
- * NG's launch blocks: 0, 1, 4 and 5 are registered scan-out buffers, 2 and 3 are plain memory.
+ * NG's launch blocks: 0, 1, 4 and 5 are registered scan-out buffers, 2 and 3 are plain memory. A start in 30 to 120 has
+ * 6 and 7 too, scan-out buffers as well (common/ng_launch.h ng_launch_shown).
  *
  * M2b, the test: a pattern goes from block 2 to block 3 on the GPU and every word is compared. The copy is exact,
  * or nothing is ever shown. (On the console the game's frame was also shown from NG's buffers this way for 600
@@ -56,11 +57,19 @@ struct ng_image block_rows(uint64_t address)
     return image;
 }
 
-/* the mix's table for NG buffer k (0..3) and the game's newer buffer c; clean: the older frame is the text layer's
+/* the mix's table for NG buffer k (0..5) and the game's newer buffer c; clean: the older frame is the text layer's
  * copy in block 2 (core/text.c), not the game's other buffer */
 static uint32_t mix_table(uint32_t k, uint32_t c, int clean)
 {
+    if (k >= 4)
+        return TABLE_MORE + (k - 4) * MORE_STEP + (clean ? MORE_CLEAN : 0) + c;
     return clean ? TABLE_MIX_CLEAN + k * 2 + c : k < 2 ? 1 + k * 2 + c : TABLE_MIX2 + (k - 2) * 2 + c;
+}
+
+/* ... and the newer frame's as it is (TABLE_AS_IS) */
+static uint32_t as_is_table(uint32_t k, uint32_t c)
+{
+    return k < 4 ? TABLE_AS_IS + k * 2 + c : TABLE_MORE + (k - 4) * MORE_STEP + MORE_AS_IS + c;
 }
 _Static_assert(TABLE_AS_IS >= TABLE_MIX_CLEAN + 8 && OFF_TABLE2 + (TABLE_AS_IS + 8) * TABLE2_STEP <= OFF_CODE,
                "the stage's tables run into the probe's code");
@@ -88,16 +97,18 @@ void tables_refresh(void)
 {
     struct ng_image tiled;
     display_ok = (uint32_t)display_fits(launch, &tiled); /* a later registration may not fit: show() skips then */
-    for (uint32_t k = 0; k < 4; k++)
-        for (uint32_t c = 0; c < 2 && launch->block_at[ng_launch_shown(k)]; c++) {
+    for (uint32_t k = 0; k < NG_LAUNCH_SHOWN; k++) {
+        const uint64_t ours = ng_launch_block(launch, ng_launch_shown(k));
+        for (uint32_t c = 0; c < 2 && ours; c++) {
             for (int clean = 0; clean < 2; clean++) {
                 const struct ng_image images[3] = { block_rows(clean ? launch->block_at[2] : launch->game_buffer[1 - c]),
-                                                    block_rows(launch->game_buffer[c]), block_rows(launch->block_at[ng_launch_shown(k)]) };
+                                                    block_rows(launch->game_buffer[c]), block_rows(ours) };
                 table2_write(mix_table(k, c, clean), blend_shader, OFF_UBO3, images, 3);
             }
-            const struct ng_image as_is[2] = { block_rows(launch->game_buffer[c]), block_rows(launch->block_at[ng_launch_shown(k)]) };
-            table2_write(TABLE_AS_IS + k * 2 + c, copy_shader, OFF_UBO2, as_is, 2);
+            const struct ng_image as_is[2] = { block_rows(launch->game_buffer[c]), block_rows(ours) };
+            table2_write(as_is_table(k, c), copy_shader, OFF_UBO2, as_is, 2);
         }
+    }
     for (uint32_t c = 0; c < 2 && overlay_shader; c++) { /* the counter, into the game's buffer c in the display's layout */
         struct ng_image shown;
         uint8_t *const table = gpu + OFF_TABLE2 + (TABLE_OVERLAY + c) * TABLE2_STEP;
@@ -114,6 +125,21 @@ void tables_refresh(void)
     }
     hdr_tables(); /* the same for 10-bit buffers (core/hdr.c) */
     launch_seen = launch->expand_calls;
+}
+
+/* 30 to 120 (mode 4): three added frames for each of the game's, each flip one display frame on a 120 Hz output. Only the
+ * pack makes three (MOTION and FSR3 have places for two), and they need six scan-out buffers of NG's. 0 = this start
+ * does not run it: another mode, Generator FSR3, too few buffers, a display frame too long for it, no pack here, or the
+ * system refused its flip rate (four_refused); 1 = its pack has not started yet: 30 to 60 until then; 2 = it runs */
+static int four_refused;
+int four_state(void)
+{
+    if (mode_run() != 4 || four_refused || NG_SW(&cfg, generator) == 1 || !launch ||
+        ng_launch_shown_count(launch->display_want, launch->blocks) < NG_LAUNCH_SHOWN)
+        return 0;
+    if (g->vblank_ticks && !ng_display_adds_two(g->vblank_ticks, g->tsc_hz))
+        return 0;
+    return pack_state();
 }
 
 /* a shader of this stage: every binding there, of the right kind, and its table and code fit */
@@ -206,11 +232,12 @@ void copy_setup(struct ng_shared *s)
 /* The flip rate while NG shows, from the mode this start runs (mode_run: a 120 Hz mode on an output that is not
  * 120 Hz runs as 30 to 60) as the stage starts. ps5-mvfg's g_hold2: 30 to 60 on a
  * 120 Hz output holds each flip 2 vblanks (rate 1), so the added frame and the game's each stay 16.7 ms. Else each
- * flip one vblank (rate 0). Unlocked chosen while frames are added waits for the next start: 30 to 60 until then */
+ * flip one vblank (rate 0). Unlocked chosen while frames are added waits for the next start: 30 to 60 until then; so does
+ * 30 to 120 for its pack (four_state, four_step) */
 int32_t show_rate(uint64_t handle)
 {
     const int32_t m = mode_run();
-    show_mode = (uint32_t)(m == 3 ? 0 : m);
+    show_mode = (uint32_t)(m == 3 || (m == 4 && four_state() != 2) ? 0 : m);
     rate_handle = handle;
     /* 115 to 125 Hz only, as ps5-mvfg: at 100 Hz 4 vblanks are 25 FPS */
     const int hz120 = ng_display_120hz(g->vblank_ticks, g->tsc_hz) == 1;
@@ -477,7 +504,9 @@ static uint32_t gen_pick(const uint32_t *blocks, uint32_t added, uint32_t index,
             pack_drop();
     }
     gen_drain = 0;
-    if (want == GEN_FSR3 && fsr3_ready(blocks, added, index, idle))
+    /* three added frames are the pack's alone (four_state): where it cannot make them, this one frame of the game has the
+     * mix, and the next is one of 30 to 60 again (four_step), with the generator chosen for it */
+    if (want == GEN_FSR3 && added != NG_ADDED_MOST && fsr3_ready(blocks, added, index, idle))
         return *made = 1, GEN_FSR3;
     if (want == GEN_PACK) {
         const int r = pack_ready(blocks, added, index, idle, cb);
@@ -487,10 +516,10 @@ static uint32_t gen_pick(const uint32_t *blocks, uint32_t added, uint32_t index,
             return GEN_MIX; /* not yet (its memory is being cleared), or not this frame */
         /* it found right now that it cannot run: the chosen generator from the next frame on (after the pack's memory
          * went back, where it holds some); MOTION, which takes its memory at once, already in this one */
-        return chosen == GEN_MOTION && !pack_holds() && motion_ready(blocks, added, index, idle) ? (*made = 1, GEN_MOTION) : GEN_MIX;
+        return chosen == GEN_MOTION && !pack_holds() && added != NG_ADDED_MOST && motion_ready(blocks, added, index, idle) ? (*made = 1, GEN_MOTION) : GEN_MIX;
     }
     const int motion = want == GEN_MOTION || (want == GEN_FSR3 && fsr3_fallback());
-    if (motion && motion_ready(blocks, added, index, idle))
+    if (motion && added != NG_ADDED_MOST && motion_ready(blocks, added, index, idle))
         return *made = 1, GEN_MOTION;
     return GEN_MIX;
 }
@@ -597,7 +626,7 @@ static uint32_t vrr_all, vrr_all_off, vrr_first; /* for status.txt: every pair, 
 static int flips_full;       /* the game's frame before put its added frames and its own into one command buffer */
 static uint32_t full_run;    /* ... and so many frames in a row up to it did */
 static uint32_t frame_no;    /* the game's flips of its display, counted */
-static uint32_t first_at[4]; /* by NG's buffer: the frame (frame_no) it last was a frame's first flip */
+static uint32_t first_at[NG_LAUNCH_SHOWN]; /* by NG's buffer: the frame (frame_no) it last was a frame's first flip */
 static uint64_t fit_t[FIT_N + 1];
 static uint32_t fit_n;              /* times in fit_t after fit_t[0]; fit_t[0] 0 = none yet */
 static uint64_t fit_count, fit_next; /* the flip count of the last time taken; when the next fit may start (ticks) */
@@ -652,7 +681,7 @@ static int flip_later(void)
         return 0;
     if (on < launch->first_index)
         return 1; /* the game's own frame */
-    return on - launch->first_index < 4 && frame_no - first_at[on - launch->first_index] >= VRR_BACK;
+    return on - launch->first_index < NG_LAUNCH_SHOWN && frame_no - first_at[on - launch->first_index] >= VRR_BACK;
 }
 
 /* how far `gap` is from a whole number of `frame`s */
@@ -1026,9 +1055,16 @@ static uint32_t spare_drain(uint64_t handle, uint32_t waiting, int placed)
 
 /* at the frame's release, after its place on the grid (`placed`: grid_hold's answer), with `waiting` flips waiting and
  * `gpu_done` 1 when NG's frame before is done on the GPU. Returns the flips waiting after a drain, else `waiting` */
+/* the flips that may wait behind the screen: queue_base, which is the start's for one added frame or two. In 30 to 120 a
+ * frame of the game puts four flips in, so two more wait there at every frame, and never fewer than four: that is no pile */
+static uint32_t pile_base(void)
+{
+    return show_mode == 4 ? (g->queue_base > 2 ? g->queue_base + 2 : 4) : g->queue_base;
+}
+
 static uint32_t queue_drain(uint64_t handle, uint32_t waiting, int placed, int gpu_done)
 {
-    if (!placed || !gpu_done || g->grid_vrr || waiting <= g->queue_base) {
+    if (!placed || !gpu_done || g->grid_vrr || waiting <= pile_base()) {
         pile_run = 0;
         return spare_drain(handle, waiting, placed); /* 30 to 60: the first flip's wait (drained with pace_grid 2) */
     }
@@ -1038,7 +1074,7 @@ static uint32_t queue_drain(uint64_t handle, uint32_t waiting, int placed, int g
     const int unseen = scene_unseen(), late = now - pile_since >= (uint64_t)DRAIN_LATE_S * g->tsc_hz;
     if (pile_run < DRAIN_RUN || (drain_last && now - drain_last < (uint64_t)DRAIN_GAP_S * g->tsc_hz) || (!unseen && !late))
         return waiting;
-    const uint64_t more = (uint64_t)(waiting - g->queue_base) * show_hold * grid_vblank;
+    const uint64_t more = (uint64_t)(waiting - pile_base()) * show_hold * grid_vblank;
     grid_wait(now, now + more);
     grid_last += more;
     drain_last = ticks(), pile_run = 0;
@@ -1108,6 +1144,24 @@ static void measures_restart(void)
     grid_follow_drop();
     rate_wrong = 0, rate_wait = 0; /* the stage starts or comes back: NG's rate is set then (show_rate) */
     rate_look_drop();
+}
+
+/* at each shown frame of a start with 30 to 120: the pack took over or stopped since the frame before (four_state), so the
+ * frame rates shown change with it: 30 to 120 and its flip rate, or 30 to 60 and its own, and every measure starts again. A
+ * flip rate the system refuses for 30 to 120 ends it for the game's life (four_refused) */
+static void four_step(uint64_t handle)
+{
+    if (g->run_mode != 4)
+        return;
+    const uint32_t mode = show_mode, hold = show_hold;
+    const int32_t rate = show_rate(handle);
+    if (show_mode == mode && show_hold == hold)
+        return;
+    if (rate_ours(handle, rate) != 0 && show_mode == 4) {
+        four_refused = 1;
+        rate_ours(handle, show_rate(handle));
+    }
+    measures_restart();
 }
 
 /* rate_again 2, the default: NG's rate set again once, at the frame after a measure found another. The game sets
@@ -1314,7 +1368,8 @@ static int change_step(uint64_t handle)
     const int32_t m = g->change_mode;
     if (!change_asked) {
         uint64_t bytes = 0;
-        const int why = unlocked || m < 0 || m > 2     ? NG_CHANGE_NOT_LIVE
+        /* 30 to 120, to it or from it: the blocks and buffers were asked for at the start, by the start's mode */
+        const int why = unlocked || m < 0 || m > 2 || g->run_mode == 4 ? NG_CHANGE_NOT_LIVE
                         : m == 1 && !fsr3_room(2, &bytes) ? NG_CHANGE_MEMORY
                                                        : NG_CHANGE_APPLIED;
         g->change_bytes = why == NG_CHANGE_MEMORY ? bytes : 0;
@@ -1751,14 +1806,16 @@ static void show_flip(uint64_t a, uint64_t handle, uint64_t index, uint64_t d, u
     }
     /* NG's buffers take turns. With four of them and 120 Hz output, the mode "40 to 120" adds two frames to each
      * of the game's; anything else adds one. A buffer comes round again after two frames of the game at the
-     * earliest, so it is not written while it is on screen */
+     * earliest, so it is not written while it is on screen. 30 to 120 adds three and has six buffers for it */
     const uint32_t have = ng_launch_shown_count(launch->display_want, launch->blocks);
+    const uint32_t turns = have >= 6 ? 6 : have >= 4 ? 4 : 2;
     /* 120 Hz by what was measured (a display frame under 10 ms), not by the answer to NG's request: the output may
      * have been 120 Hz before. force_120hz=2 or the VRR rule (force_120hz=1) may have put 119.88 Hz in the measure's
      * place (core/tests.c), and the flip check (force_120hz=1) puts it there once the flips show a 120 Hz output */
     flip_check_take();
+    four_step(handle); /* 30 to 120 begins once its pack runs, and ends where that stops */
     const int fast = ng_display_adds_two(g->vblank_ticks, g->tsc_hz);
-    const uint32_t added = show_mode == 1 && have >= 4 && fast ? 2 : 1;
+    const uint32_t added = show_mode == 4 ? 3 : show_mode == 1 && have >= 4 && fast ? 2 : 1;
     g->mode_live = show_mode + 1, g->rate_asked = show_hold - 1;
     if (NG_SW(&cfg, rate_again) == 1) { /* ps5-mvfg: every frame while his loop runs, the game's own rate a frame at most */
         g->rate_again_rc = rate_ours(handle, (int32_t)show_hold - 1);
@@ -1812,7 +1869,8 @@ static void show_flip(uint64_t a, uint64_t handle, uint64_t index, uint64_t d, u
             grid_last += more;
         g->first_twice_paid++;
     }
-    const uint32_t queue_limit = g->queue_base + (uint32_t)NG_SW(&cfg, queue) + (copy_last && spare);
+    /* three added frames: one flip more may wait */
+    const uint32_t queue_limit = g->queue_base + (uint32_t)NG_SW(&cfg, queue) + (copy_last && spare) + (added > 2);
     const uint32_t waits_before = g->pace_waits;
     copy_last = 0; /* set again below, where this frame's copy is made */
     uint32_t waiting = queue_drain(handle, flip_status(handle), placed, sent == finished);
@@ -1845,9 +1903,9 @@ static void show_flip(uint64_t a, uint64_t handle, uint64_t index, uint64_t d, u
     const int pace_full = waiting > queue_limit;
     const int drop = pace_full && NG_SW(&cfg, pair_drop);
     g->pace_full += (uint32_t)pace_full;
-    uint32_t buffer[2], block[2];
+    uint32_t buffer[NG_ADDED_MOST], block[NG_ADDED_MOST];
     for (uint32_t j = 0; j < added; j++) {
-        buffer[j] = (turn + j) % (have >= 4 ? 4 : 2);
+        buffer[j] = (turn + j) % turns;
         block[j] = ng_launch_shown(buffer[j]);
     }
     const uint32_t k = buffer[0]; /* the mix: the first of the turn too, never a buffer the frame before flipped */
@@ -1861,12 +1919,12 @@ static void show_flip(uint64_t a, uint64_t handle, uint64_t index, uint64_t d, u
     }
     /* the counter's numbers (counter.c); the text layer draws them after the generator, into every frame shown */
     const int counter = overlay_shader && g->tsc_hz && NG_SW(&cfg, fps_counter);
-    struct run runs[3];
+    struct run runs[STAGE_RUNS];
     uint32_t n = 0;
 #ifdef NG_DEBUG_BUILD
     /* before the text is drawn. The buffer NG flipped last: the turn before this frame's */
     n += (uint32_t)capture_run(&runs[n], (uint32_t)index, sent + 1 + mix_base,
-                               ng_launch_shown((turn + (have >= 4 ? 3u : 1u)) % (have >= 4 ? 4u : 2u)));
+                               ng_launch_shown((turn + turns - 1) % turns));
 #endif
     /* the added frames: the generator's passes after NG's other work of this frame (gen_pick), or the mix. Neither runs
      * when the older frame has NG's text and no copy of it from before the text is there (core/text.c): then the added
@@ -1876,7 +1934,7 @@ static void show_flip(uint64_t a, uint64_t handle, uint64_t index, uint64_t d, u
     int made = 0;
     const uint32_t gen = as_is ? GEN_MIX : gen_pick(block, added, (uint32_t)index, sent, finished, &made, cb);
     for (uint32_t j = 0; j < (as_is ? added : 0); j++)
-        runs[n++] = (struct run){ copy_shader, OFF_CODE2, TABLE_AS_IS + buffer[j] * 2 + (uint32_t)index, COPY_WIDTH, copy_height };
+        runs[n++] = (struct run){ copy_shader, OFF_CODE2, as_is_table(buffer[j], (uint32_t)index), COPY_WIDTH, copy_height };
     if (!made && !as_is)
         runs[n++] = (struct run){ blend_shader, OFF_CODE3,
                                   mix_table(k, (uint32_t)index, text_older((uint32_t)index) == launch->block_at[2]), COPY_WIDTH,
@@ -1915,12 +1973,12 @@ static void show_flip(uint64_t a, uint64_t handle, uint64_t index, uint64_t d, u
      * one and one the pacer does not take go as before; the pacer is told of each (no flips for it), so that no flip
      * of the frame before comes after this one's */
     int even = 0;
-    first_at[k & 3] = frame_no; /* this frame's first flip is NG's buffer k, whoever makes it (vrr_look) */
+    first_at[k] = frame_no; /* this frame's first flip is NG's buffer k, whoever makes it (vrr_look) */
     if (g->grid_vrr && NG_SW(&cfg, vrr_pace) && handle == launch->handle && pace_ready()) {
         pace_told = 1;
         const uint32_t ours = motion ? added : 1, mark = sent + 1 + mix_base;
         const uint64_t slot = (uint64_t)show_hold * g->vblank_ticks;
-        uint32_t rest[3], n = 0;
+        uint32_t rest[NG_ADDED_MOST], n = 0; /* all but the first added frame, and the game's */
         for (uint32_t j = 1; j < ours; j++)
             rest[n++] = launch->first_index + buffer[j];
         rest[n++] = (uint32_t)index;

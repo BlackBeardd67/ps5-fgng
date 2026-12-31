@@ -583,7 +583,7 @@ static void add_resolve(struct fsr3_block *pc, uint32_t g, uint32_t slot, uint32
     bind_read(t, S_RESOLVE, 5, &dm[(slot + SLOTS - 1) % SLOTS], NG_NEAREST);
     bind_read(t, S_RESOLVE, 6, &dm[slot], NG_NEAREST);
     bind_buffer(t, S_RESOLVE, 7, tags_at, TAGS_BYTES);
-    bind_frame(t, S_RESOLVE, 8, launch->block_at[k], 1);
+    bind_frame(t, S_RESOLVE, 8, ng_launch_block(launch, k), 1);
     if (masks.flags) { /* core/ui.c's buffer of the game's UI layer's masks, while they are in use */
         uint32_t entry[4];
         ng_desc_storage_buffer(entry, masks.at, (uint32_t)masks.bytes);

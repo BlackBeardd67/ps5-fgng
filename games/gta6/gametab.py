@@ -222,10 +222,10 @@ BORROWED_LISTS = {
 # rows go in only into the game version whose code NG read (every write's byte check; another version gets no tab at
 # all), and the lists of that version are the ones the probe read.
 BORROW_ROWS = {
-    "generator": 0x2DB6307E, "mode": 0x047A381F, "color": 0x689E28E5, "hud": 0x12CE3FA6, "ui_masks": 0x483C77F4,
+    "generator": 0x2DB6307E, "mode": 0xB3D8D3F0, "color": 0x689E28E5, "hud": 0x12CE3FA6, "ui_masks": 0x483C77F4,
     "scenes": 0x6C49ECA4, "hdr": 0x84CBF115, "fps_counter": 0x946B57E2,
     "preset": 0x8B460A0E, "upscaler": 0x6959B361, "graphics": 0x9596CB17, "render": 0x3726CCCF,
-    "shadows": 0xB3D8D3F0, "weather": 0x03251294, "fov": 0xBA02916A, "xml_patches": 0x90AE5FA7,
+    "shadows": 0x047A381F, "weather": 0x03251294, "fov": 0xBA02916A, "xml_patches": 0x90AE5FA7,
     "vi_ultrawide": 0xF940DF08, "vi_dismember": 0x6D126853,
 }
 # Lists the generator refuses to borrow: the game's rows show them. On/off (0x471B54F1) and the slider default

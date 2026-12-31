@@ -56,7 +56,7 @@ uint64_t sceKernelGetTscFrequency(void);
 #define NG_SCREEN_MEASURE_WAIT_MS 120000 /* the longest a notification waits for the display measure once the waits after
                                           * the launch are over (screen_wait_end) */
 #define NG_MVFG_DIR "/data/ps5-fg" /* ps5-mvfg's folder: its lock files are read (loader/life.c), nothing else */
-#define NG_VERSION  "1.0.1-lsfg4-test7"
+#define NG_VERSION  "1.0.1-lsfg4-test8"
 #define NG_LAUNCH_WAIT_S 600u
 
 #ifdef NG_DEBUG_BUILD
@@ -371,7 +371,7 @@ static int watch_lines(char *out, size_t cap, const volatile struct ng_shared *p
 
 static char text[32768]; /* status.txt: with 64 XML entries listed one a line (loader/patch.c) */
 static struct ng_sensors sensors = { -1, -1, -1, -1, -1, -1 };
-static uint32_t pack_note_told; /* the last reason pack_note said (enum ng_pack_why) */
+static uint32_t pack_note_told; /* the last reason pack_note said (enum ng_pack_why, or PACK_NOTE_*) */
 static int screen_measure_done, screen_note_due, screen_keep_due; /* the display measure seen; a notification and the
                                                                    * screen's "no" wait for it (screen_wait_end) */
 static long long screen_wait_from; /* when frame generation could come (the waits over); 0 = not yet */
@@ -579,7 +579,7 @@ static int write_status(const char *state, int code)
                       r.pad_why[0] ? ": " : "", r.pad_why);
     }
     if (n > 0 && (size_t)n < sizeof text - 2304) { /* the flip rate and the time grid while frames are added (core/show.c): about 1400 bytes at most, and queue_spare='s line, up to 600 */
-        static const char *const modes[] = { "none", "30 to 60", "40 to 120", "60 to 120" };
+        static const char *const modes[] = { "none", "30 to 60", "40 to 120", "60 to 120", "?", "30 to 120" };
         /* what runs: a second of the display, by its frame (the grid's fit, else the measure at the start), over the
          * display frames each flip is held (the rate found, common/ng_inject.h ng_rate_live), and over the flips of each
          * frame of the game (its own and those added) */
@@ -611,7 +611,7 @@ static int write_status(const char *state, int code)
                       "(%.1f ms in all) late_kept=%u new_grids=%u started_after_pile=%u pile_drained=%u (%u of them "
                       "with no camera cut or still frame to hide it) vblank_ms=%.4f %s"
                       "fits=%u not_used=%u not_clock=%u (flip status times not of the processor's clock: no fit from them)\n",
-                      live, p->mode_live < 4 ? modes[p->mode_live] : "?", p->rate_asked, (int)p->rate_found,
+                      live, p->mode_live < 6 ? modes[p->mode_live] : "?", p->rate_asked, (int)p->rate_found,
                       p->rate_checked, p->rate_other,
                       p->cfg.rate_again == 1   ? "on (rate_again=1)"
                       : p->cfg.rate_again == 2 ? again2
@@ -1030,10 +1030,48 @@ static int game_held(void (*fn)(void *arg), void *arg, char *why, size_t cap)
  * make the file NG_STOP (it is removed), or close the game. */
 /* a pack that is there and cannot run: said on the screen, once for each reason. Not the reasons that are no fault of
  * the file's: none there, and a command buffer without the room for a while (core/pack.c pack_watch) */
-static void pack_note(const struct ng_inject_result *res)
+#define PACK_NOTE_GENERATOR 100u /* pack_note_told's reasons that are not the pack's own */
+#define PACK_NOTE_MEMORY    101u
+
+/* 30 to 120, which the pack alone can make: what the notification has to say of it */
+enum four_state {
+    FOUR_NOT,       /* the start runs another mode */
+    FOUR_PACK,      /* only the pack itself can be missing */
+    FOUR_GENERATOR, /* Generator is FSR3: the pack does not run */
+    FOUR_MEMORY,    /* six blocks were free, not eight */
+};
+
+static void pack_note(const struct ng_inject_result *res, const struct ng_cfg *cfg)
 {
     const struct ng_pack_report *const k = &res->pace_report.pack;
-    if (!res->pace_report_read || (k->state != NG_PACK_UNFIT && k->state != NG_PACK_REFUSED))
+    const int run = ng_screen_mode(&screen), generator = NG_SW(cfg, generator);
+    const uint32_t blocks = lr.launch.blocks;
+    const enum four_state four = run != NG_MODE_30_TO_120              ? FOUR_NOT
+                                 : blocks && blocks < NG_LAUNCH_BLOCKS ? FOUR_MEMORY
+                                 : generator == 1                      ? FOUR_GENERATOR
+                                                                       : FOUR_PACK;
+    if (!res->pace_report_read)
+        return;
+    const char *const then = four ? "30 to 60 with MOTION runs in its place." : "MOTION makes the added frames.";
+    if (four > FOUR_PACK || (four && k->state == NG_PACK_UNFIT && k->why == NG_PACK_NO_FILE)) {
+        const uint32_t why = four == FOUR_MEMORY      ? PACK_NOTE_MEMORY
+                             : four == FOUR_GENERATOR ? PACK_NOTE_GENERATOR
+                                                      : NG_PACK_NO_FILE;
+        if (why == pack_note_told)
+            return;
+        pack_note_told = why;
+        char need[256];
+        const int m = snprintf(need, sizeof need, "30 to 120 %s. 30 to 60 runs in its place.",
+                               four == FOUR_MEMORY      ? "needs more memory than the game has free now"
+                               : four == FOUR_GENERATOR ? "needs LSFG 4: set Generator to MOTION, where LSFG 4 runs"
+                                                        : "needs LSFG 4: put your lsfg4.ngp into /data/ps5-fg-ng");
+        if (m <= 0 || m >= (int)sizeof need)
+            return;
+        ng_note(NG_NOTE_ALWAYS, "%s", need);
+        ng_bb("%s", need);
+        return;
+    }
+    if (k->state != NG_PACK_UNFIT && k->state != NG_PACK_REFUSED)
         return;
     if (!k->why || k->why == NG_PACK_NO_FILE || k->why == NG_PACK_CMD_ROOM || k->why == pack_note_told)
         return;
@@ -1042,14 +1080,14 @@ static void pack_note(const struct ng_inject_result *res)
     int n;
     if (k->why == NG_PACK_FRAME)
         n = snprintf(note, sizeof note, "LSFG 4 is off: your pack is for %u x %u, the game shows %u x %u. Make a %u x %u pack. "
-                     "MOTION makes the added frames.", k->frame_w, k->frame_h, k->shown_w, k->shown_h, k->shown_w, k->shown_h);
+                     "%s", k->frame_w, k->frame_h, k->shown_w, k->shown_h, k->shown_w, k->shown_h, then);
     else if (k->why == NG_PACK_TOO_LARGE || k->why == NG_PACK_READ || k->why == NG_PACK_BAD)
         n = snprintf(note, sizeof note, "LSFG 4 is off: lsfg4.ngp is damaged or could not be read. Copy it again, or make it "
-                     "again. MOTION makes the added frames.");
+                     "again. %s", then);
     else
-        n = snprintf(note, sizeof note, "LSFG 4 is off: %s. MOTION makes the added frames.",
+        n = snprintf(note, sizeof note, "LSFG 4 is off: %s. %s",
                      k->why == NG_PACK_FIT || k->why == NG_PACK_REACH ? "the pack does not fit this version of FGNG"
-                                                                      : "the game has too little free memory for it");
+                                                                      : "the game has too little free memory for it", then);
     if (n <= 0 || n >= (int)sizeof note)
         return;
     ng_note(NG_NOTE_ALWAYS, "%s", note);
@@ -1096,7 +1134,7 @@ static int tick(struct ng_inject_result *res, struct ng_cfg *cfg)
     hz_question(p, cfg); /* before mode_change: a change to a 120 Hz mode waits for the screen's answer */
     mode_change(p, cfg);
     restart_step(cfg);
-    pack_note(res);
+    pack_note(res, cfg);
     { /* each change of added_why='s head that holds into blackbox.txt, with its time: a start falling below its mode,
        * or back */
         char why[1536];

@@ -17,8 +17,12 @@
 
 #define NG_LAUNCH_MAGIC  0x32484e55414c474eull /* "NGLAUNH2" */
 #define NG_LAUNCH_OFFSET 0x800u
-#define NG_LAUNCH_BLOCKS 6u /* blocks asked for; `display` of them become scan-out buffers: see ng_launch_shown */
-#define NG_LAUNCH_SHOWN  4u /* at most */
+#define NG_LAUNCH_BLOCKS 8u /* blocks asked for, at most (ng_launch_blocks_for); `display` of them become scan-out
+                             * buffers: see ng_launch_shown */
+#define NG_LAUNCH_FIRST  6u /* the first of them, which every mode but 30 to 120 asks for: their addresses are where they
+                             * always were in the block; the other two are at its end (more_at), and a game with no room
+                             * for all eight still gets these */
+#define NG_LAUNCH_SHOWN  6u /* at most */
 #define NG_OUTPUT_120HZ  15u /* the request the system's output functions take for 120 Hz */
 #define NG_LAUNCH_GAME_BUFFERS 8u
 
@@ -44,10 +48,10 @@ struct ng_launch {
 
     volatile uint32_t calls;       /* R  register calls of the game seen */
     volatile uint32_t taken;       /* R  1 = the blocks were asked for (once per game) */
-    volatile uint32_t blocks;      /* R  blocks held: blocks_want or 0, never some */
-    volatile int32_t take_rc;      /* R  the refusal that made it 0 */
-    volatile uint64_t block_at[NG_LAUNCH_BLOCKS];   /* R  addresses */
-    volatile uint64_t block_phys[NG_LAUNCH_BLOCKS]; /* R */
+    volatile uint32_t blocks;      /* R  blocks held: blocks_want, NG_LAUNCH_FIRST of 8 asked for, or 0 */
+    volatile int32_t take_rc;      /* R  the refusal that made it fewer than blocks_want */
+    volatile uint64_t block_at[NG_LAUNCH_FIRST];   /* R  addresses; of any block: ng_launch_block */
+    volatile uint64_t block_phys[NG_LAUNCH_FIRST]; /* R */
 
     volatile uint32_t expanded;    /* R  1 = NG's scan-out buffers are registered now */
     volatile uint32_t expand_calls; /* R  calls that carried them */
@@ -70,25 +74,50 @@ struct ng_launch {
     volatile int32_t menu_rc;      /* R  0 = taken; else the system's refusal, or 1 = not asked for: NG's own blocks
                                     *    were not taken (they come first) */
     volatile uint32_t menu_taken;  /* R  1 = decided (once per game): menu_at or menu_rc holds the answer */
+
+    volatile uint64_t more_at[NG_LAUNCH_BLOCKS - NG_LAUNCH_FIRST]; /* R  addresses of the blocks past the first six
+                                    *    (30 to 120). At the end, so a game started by an older NG keeps every place */
 };
+
+/* the address of block i, 0 = none */
+static inline __attribute__((always_inline)) uint64_t ng_launch_block(const struct ng_launch *l, uint32_t i)
+{
+    return i < NG_LAUNCH_FIRST ? l->block_at[i] : i < NG_LAUNCH_BLOCKS ? l->more_at[i - NG_LAUNCH_FIRST] : 0;
+}
+
+/* The mode 30 to 120: three added frames to each frame of the game, made by the LSFG 4 pack alone (core/pack.c). Without
+ * the pack, or without what it needs, the start runs as 30 to 60 */
+#define NG_MODE_30_TO_120 4
+
+/* what a start asks for in the mode it is made for: 30 to 120 flips three added frames while the screen still shows
+ * those of the frame before, so it takes six scan-out buffers of NG's, in eight blocks; every other mode four in six */
+static inline uint32_t ng_launch_blocks_for(int mode)
+{
+    return NG_LAUNCH_FIRST + (mode == NG_MODE_30_TO_120 ? 2u : 0u);
+}
+static inline uint32_t ng_launch_display_for(int mode)
+{
+    return 4u + (mode == NG_MODE_30_TO_120 ? 2u : 0u);
+}
 
 /* What the setting `mode` asks of the launch (loader/inject.c). The game's frame limit is lifted in every mode above
  * 30 FPS and in Unlocked (3; ps5-mvfg's UNLOCKED: his fps-unlock, no added frames). 120 Hz output is asked only in the
- * two modes that add frames at 120 (his patch-120hz with 40 -> 120 and 60 -> 120; UNLOCKED asks for none) */
+ * three modes that add frames at 120 (his patch-120hz with 40 -> 120 and 60 -> 120, and 30 to 120; UNLOCKED asks for
+ * none) */
 static inline int ng_mode_lifts(int mode)
 {
     return mode >= 1 && mode <= 3;
 }
 static inline int ng_mode_asks_120hz(int mode)
 {
-    return mode == 1 || mode == 2;
+    return mode == 1 || mode == 2 || mode == NG_MODE_30_TO_120;
 }
 
 /* The game's frame rate of a mode (the first rate of the row Frame Rates): 30, 40 or 60 FPS; 0 = none (Unlocked, or
  * not a mode) */
 static inline uint32_t ng_mode_game_fps(int mode)
 {
-    return mode == 0 ? 30u : mode == 1 ? 40u : mode == 2 ? 60u : 0u;
+    return mode == 0 || mode == NG_MODE_30_TO_120 ? 30u : mode == 1 ? 40u : mode == 2 ? 60u : 0u;
 }
 
 /* The flip rate that holds the game at `fps` with Frame Generation Off (core/show.c off_flip): the game flips once a
@@ -160,7 +189,7 @@ static inline int ng_display_120hz(uint64_t vblank, uint64_t tsc_hz)
     return vblank * 100 >= tsc_hz ? 0 : -1;
 }
 
-/* 40 to 120 adds two frames to each frame of the game only while the display frame the core runs on (`vblank`: the
+/* 40 to 120 adds two frames to each frame of the game, and 30 to 120 three, only while the display frame the core runs on (`vblank`: the
  * measure, or 119.88 Hz once force_120hz=2, the VRR rule or the flip check took it) is under 10 ms; else one
  * (core/show.c show). status.txt added_why= (loader/screen.c ng_screen_added) words a start held at one by the same rule */
 static inline int ng_display_adds_two(uint64_t vblank, uint64_t tsc_hz)
@@ -482,7 +511,7 @@ static inline int ng_first_twice(uint64_t own, uint32_t flips, uint32_t hold, ui
  * stamp read wrong from deciding alone */
 #define NG_FLIP_CHECK_RUNS 2u
 
-/* NG's scan-out buffer i is block: 0, 1, 4, 5. Blocks 2 and 3 stay plain memory (tests, captures, POST's copy) */
+/* NG's scan-out buffer i is block: 0, 1, 4, 5, 6, 7. Blocks 2 and 3 stay plain memory (tests, captures, POST's copy) */
 static inline uint32_t ng_launch_shown(uint32_t i)
 {
     return i < 2 ? i : i + 2;

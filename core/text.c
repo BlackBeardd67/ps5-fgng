@@ -67,7 +67,7 @@ extern const uint8_t ng_text_text[], ng_text_text_end[], ng_text_text_hdr[], ng_
     ng_text_font_end[], ng_text_picture[], ng_text_picture_end[], ng_text_card[], ng_text_card_end[];
 
 #define TEXT_RING 4u
-#define TARGETS   3u /* the frames one pass is drawn into: two added frames and the game's */
+#define TARGETS   4u /* the frames one pass is drawn into: up to three added frames and the game's */
 #define MARKER    0x40u
 #define NO_COPY   ~0u
 #define SEEN      0x80u /* in a ring place: the pass's counts (TEXT_SEEN_*), 16 bytes a target */
@@ -75,8 +75,9 @@ extern const uint8_t ng_text_text[], ng_text_text_end[], ng_text_text_hdr[], ng_
 #define PROBE_TABLES (0x100u + (TARGETS + 1) * TABLE2_STEP) /* in a ring place: the probes' tables, one a target */
 
 _Static_assert(sizeof(struct text_grid) <= TEXT_GRID_STEP, "a grid fits its place");
-_Static_assert(OFF_TEXT_RING + TEXT_RING * TEXT_RING_STEP <= OFF_TEXT_CODE_HDR && OFF_TEXT_CODE_HDR < OFF_TEXT_FONT &&
-               OFF_TEXT_CODE_HDR % 256u == 0, "the ring fits, then the 10-bit variant's code");
+_Static_assert(OFF_TEXT_RING + TEXT_RING * TEXT_RING_STEP <= OFF_TABLE_MORE, "the ring fits before the tables of NG's buffers 4 and 5");
+_Static_assert(OFF_TEXT + 0x80u <= OFF_TEXT_CODE_HDR && OFF_TEXT_CODE_HDR < OFF_TEXT_FONT && OFF_TEXT_CODE_HDR % 256u == 0,
+               "the 10-bit variant's code lies after the marker, before the font");
 _Static_assert(OFF_TEXT_FONT + TEXT_FONT_BYTES <= OFF_TEXT_GRID && OFF_TEXT_GRID + 2 * TEXT_GRID_STEP <= TEXT_END,
                "the font and the grids fit");
 _Static_assert(OFF_TEXT_PICTURE + TEXT_PICTURE_BYTES <= TEXT_PICTURE_END && TEXT_PICTURE_BYTES % 4 == 0, "the picture fits its place");
@@ -462,7 +463,9 @@ static int frame_draft(uint32_t gen, int running, uint32_t k, uint64_t now)
     view.times = &times;
     view.slot = view.fps[2] > 0 ? 100000u / (uint32_t)view.fps[2] : (uint32_t)(g->vblank_ticks * 100000u / g->tsc_hz);
     view.version = version;
-    view.mode = (uint32_t)mode_run(); /* the frame rates this start runs: 30 to 60 on an output that is not 120 Hz */
+    /* the frame rates this start runs: 30 to 60 on an output that is not 120 Hz, and where 30 to 120 cannot run (its pack may
+     * still be starting: then it is named already) */
+    view.mode = mode_run() == 4 && !four_state() ? 0 : (uint32_t)mode_run();
     view.generator = (uint32_t)NG_SW(&cfg, generator);
     view.hdr = g->hdr_on;
     view.patches_on = t->magic == NG_TEXT_MAGIC ? t->patches_on : 0;
@@ -632,7 +635,7 @@ int text_emit(struct cb_head *cb, uint32_t index, const uint32_t *blocks, uint32
     uint32_t n = 0;
     for (uint32_t j = 0; j < count && n + 1 < TARGETS; j++)
         if (blocks[j] < launch->blocks)
-            targets[n++] = launch->block_at[blocks[j]];
+            targets[n++] = ng_launch_block(launch, blocks[j]);
     targets[n++] = launch->game_buffer[index];
     return emit(cb, targets, n, k == 2, index, 1) < 0 ? -1 : 0;
 }

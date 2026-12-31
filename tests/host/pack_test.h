@@ -226,7 +226,8 @@ static int pack_gpu(uint64_t code, const uint32_t *user, const uint32_t *groups,
 
 struct pk_run {
     /* asked */
-    uint32_t mode;       /* 0: 30 to 60, four buffers; 1: 40 to 120, six */
+    uint32_t mode;       /* 0: 30 to 60, four blocks; 1: 40 to 120, six; 4: 30 to 120, eight */
+    uint32_t blocks;     /* the blocks the game had room for (0: the mode's) */
     const char *file;    /* the pack's file, or NULL: none */
     int generator;       /* the setting Generator at the start: 0 MOTION (the pack in its place, where its file is), 1 FSR3 */
     int switch_at[3];    /* frames after the game's images were named at which Generator goes to its other value */
@@ -294,17 +295,18 @@ static void pack_session(struct session *t, const char *stub_path, const char *c
     struct ng_image tiled;
     ng_image_tiled(&tiled, NG_FMT_RGBA8, PK_W, PK_H);
     const uint64_t bytes = (tiled.bytes + 4096 * 4 - 1) / (4096 * 4) * (4096 * 4);
-    const uint32_t blocks = r->mode == 1 ? 6 : 4, gens = r->mode == 1 ? 2 : 1;
+    const uint32_t blocks = r->blocks ? r->blocks : r->mode == 4 ? 8 : r->mode == 1 ? 6 : 4;
+    const uint32_t gens = r->mode == 4 && blocks == 8 ? 3 : r->mode == 1 ? 2 : 1;
     const uint32_t dcb_words = r->dcb_words ? r->dcb_words : 16384;
-    l.magic = NG_LAUNCH_MAGIC, l.block_bytes = bytes, l.blocks = blocks, l.display_want = blocks >= 6 ? 4 : 2;
+    l.magic = NG_LAUNCH_MAGIC, l.block_bytes = bytes, l.blocks = blocks, l.display_want = r->mode == 4 ? 6 : blocks >= 6 ? 4 : 2;
     l.expanded = 1, l.expand_calls = 1, l.game_count = 2, l.first_index = 2, l.handle = 2;
     l.attribute[1] = (uint64_t)PK_W << 32, l.attribute[2] = PK_H, l.attribute[4] = 0x8000000022000000ull;
-    uint8_t *mem[8];
+    uint8_t *mem[NG_LAUNCH_BLOCKS + 2];
     pk_frame_n = 0, pk_block_n = (int)blocks;
     for (uint32_t i = 0; i < blocks + 2; i++) {
         mem[i] = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
         if (i < blocks)
-            l.block_at[i] = (uint64_t)(uintptr_t)mem[i];
+            *(i < NG_LAUNCH_FIRST ? &l.block_at[i] : &l.more_at[i - NG_LAUNCH_FIRST]) = (uint64_t)(uintptr_t)mem[i];
         else
             l.game_buffer[i - blocks] = overlay_into[i - blocks] = (uint64_t)(uintptr_t)mem[i];
         pk_frames[pk_frame_n++] = (uint64_t)(uintptr_t)mem[i];
@@ -323,7 +325,7 @@ static void pack_session(struct session *t, const char *stub_path, const char *c
     /* the pacer's block as the loader leaves it (its magic), with no function for a pacer: the core's report is found
      * through it (core/pace.c linked) */
     ((struct ng_pace *)((uint8_t *)t->s + NG_PACE_OFFSET))->magic = NG_PACE_MAGIC;
-    t->s->tsc_hz = r->mode == 1 ? 100000000000000ull : 3000000;
+    t->s->tsc_hz = r->mode ? 100000000000000ull : 3000000;
     t->s->cfg.enabled = 1, t->s->cfg.queue = 2, t->s->cfg.guard = 1, t->s->cfg.generator = r->generator, t->s->cfg.mode = (int32_t)r->mode;
     t->s->run_mode = r->mode;
     t->s->cfg.fps_counter = 0;
@@ -346,6 +348,7 @@ static void pack_session(struct session *t, const char *stub_path, const char *c
     int text_before = 0; /* the frame before drew NG's text into the game's frame: the older one is its copy from before */
     uint64_t at[4] = { 0 }; /* A, B, C, E, as the passes named them */
     uint32_t starts = 0;
+    uint64_t flipped[3] = { ~0ull, ~0ull, ~0ull }; /* NG's buffers of the frame before */
     for (int i = 0; i < 3000 && (apply_from < 0 || i < apply_from + (r->run_frames ? r->run_frames : 700)); i++) {
         if (apply_from < 0 && t->s->copy == NG_COPY_SHOWING && t->s->show_flips > 20) {
             apply_from = i;
@@ -481,29 +484,34 @@ static void pack_session(struct session *t, const char *stub_path, const char *c
             const uint32_t vs = older * 5u + newer * 7u + 2u;
             PK_CHECK(9, pk_cell(at[x]) != vx);
             PK_CHECK(10, pk_cell(at[PK_C]) != vc || pk_cell(at[PK_E]) != ve);
-            const uint64_t first = flip_n > 0 ? l.block_at[ng_launch_shown((uint32_t)flip_log[0] - 2)] : 0;
+            const uint64_t first = flip_n > 0 ? ng_launch_block(&l, ng_launch_shown((uint32_t)flip_log[0] - 2)) : 0;
             if (count) {
                 PK_CHECK(11, flip_n != (int)gens + 1);
                 PK_CHECK(12, p[2].wr != first); /* the scratch: the first added frame's buffer */
                 for (uint32_t k = 0; k < gens && flip_n == (int)gens + 1; k++) {
-                    const uint64_t out = l.block_at[ng_launch_shown((uint32_t)flip_log[k] - 2)];
-                    const float phase = gens == 2 ? (float)(k + 1) / 3.0f : 0.5f;
+                    const uint64_t out = ng_launch_block(&l, ng_launch_shown((uint32_t)flip_log[k] - 2));
+                    const float phase = (float)(k + 1) / (float)(gens + 1);
                     PK_CHECK(13, p[4 + k].shader != 0 || p[4 + k].rd[0] != at[PK_E] || p[4 + k].wr != out);
                     PK_CHECK(14, p[4 + k].gx != 480 || p[4 + k].gy != 270);
                     PK_CHECK(15, p[4 + k].phase != phase);
                     PK_CHECK(16, pk_cell(out) != ve * 3u + 1u + (uint32_t)(phase * 3000.0f + 0.5f));
                 }
                 PK_CHECK(17, blends != blends_was); /* no mix in a frame the pack made */
+                for (int k = 0; k < 9 && gens == 3; k++) /* six buffers in turn: none of the frame before's, which may be on screen */
+                    PK_CHECK(22, flip_log[k / 3] == flipped[k % 3]);
+                for (uint32_t k = 0; k < 3; k++)
+                    flipped[k] = k < gens ? flip_log[k] : ~0ull;
                 r->steady++;
                 r->steady_by_setting[setting]++;
             } else {
                 /* a first frame: the mix is shown, in one buffer. The scratch is that buffer with one added frame (the
-                 * shader's copy of the newer frame lies there then), and the turn's second buffer with two */
+                 * shader's copy of the newer frame lies there then), and the turn's second buffer with two. 30 to 120 is
+                 * 30 to 60, with one, until its pack runs: so at a start's first frame */
                 int ours = 0;
                 for (uint32_t k = 0; k < blocks; k++)
-                    ours |= l.block_at[k] == p[2].wr;
+                    ours |= ng_launch_block(&l, k) == p[2].wr;
                 PK_CHECK(18, flip_n != 2 || blends != blends_was + 1);
-                PK_CHECK(19, !ours || (gens == 1) != (p[2].wr == first));
+                PK_CHECK(19, !ours || (gens != 2) != (p[2].wr == first));
                 PK_CHECK(20, pk_cell(p[2].wr) != vs);
                 r->warm++;
             }
@@ -625,6 +633,31 @@ static void pack_tests(struct session *t, const char *stub_path, const char *cor
     EXPECT(r.rep.need == r.rep.words + PK_CALLS(6) + PK_ROOM_REST && r.rep.need == need_one + 67 && r.over == 0);
     if (fails || verbose)
         pk_print("40 to 120", &r);
+
+    /* d2. the pack, 30 to 120: three added frames, at a quarter, the half and three quarters, into six buffers in turn. It
+     * asks for more room: a fourth pass of the text layer's and a fourth of NG's flips (core/pack.c ROOM_REST_3) */
+    r = (struct pk_run){ .mode = 4, .file = good, .generator = 0 };
+    pack_session(t, stub_path, core_path, &r);
+    EXPECT(r.wrong == 0 && r.bad == 0 && r.hazards == 0 && r.steady > 600 && r.warm == 1 && r.warps == 0 && r.rep.passes == 5 &&
+           r.rep.state == NG_PACK_ON && r.rep.generated == (uint32_t)r.steady && r.rep.first == 1 && r.rep.restarts == 0 &&
+           r.state == NG_ST_STOPPED && r.fail == 0 && r.allocs == r.releases && r.maps == r.unmaps);
+    EXPECT(r.rep.need == r.rep.words + PK_CALLS(7) + 1856 && r.rep.need > need_one + 2 * 67 && r.over == 0);
+    if (fails || verbose)
+        pk_print("30 to 120", &r);
+    /* ... a game with room for the first six blocks only: the pack, in 30 to 60 */
+    r = (struct pk_run){ .mode = 4, .blocks = 6, .file = good, .generator = 0 };
+    pack_session(t, stub_path, core_path, &r);
+    EXPECT(r.wrong == 0 && r.bad == 0 && r.hazards == 0 && r.steady > 600 && r.warm == 1 && r.warps == 0 && r.rep.state == NG_PACK_ON &&
+           r.rep.need == need_one && r.state == NG_ST_STOPPED && r.fail == 0 && r.allocs == r.releases && r.maps == r.unmaps);
+    if (fails || verbose)
+        pk_print("30 to 120, six blocks", &r);
+    /* ... no pack file: MOTION, in 30 to 60, with one added frame each time */
+    r = (struct pk_run){ .mode = 4, .generator = 0 };
+    pack_session(t, stub_path, core_path, &r);
+    EXPECT(r.total == 0 && r.warps == base.warps && r.mixes == base.mixes && r.rep.state == NG_PACK_UNFIT &&
+           r.rep.why == NG_PACK_NO_FILE && r.state == NG_ST_STOPPED && r.fail == 0 && r.allocs == r.releases && r.maps == r.unmaps);
+    if (fails || verbose)
+        pk_print("30 to 120, no file", &r);
 
     /* e. the pack's file there, Generator FSR3 at the start, then MOTION (the pack), FSR3 and MOTION again while the
      * game runs: the other generator's memory goes back before the pack takes its own, and the other way; each start

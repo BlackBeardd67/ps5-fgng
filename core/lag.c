@@ -26,7 +26,7 @@ struct sent {
     uint32_t n;     /* NG's buffers in `index` */
     uint32_t twice; /* the first of them was flipped twice */
     uint32_t own;   /* the answer is of the game's own flip */
-    uint32_t index[2];
+    uint32_t index[NG_ADDED_MOST];
 };
 static struct sent sent[SENT];
 static uint64_t last_up;        /* the last flip seen up that was not a frame's first */
@@ -127,7 +127,7 @@ void lag_sent(uint64_t at, uint64_t count, uint64_t arg, uint64_t gap, const uin
     s->at = at, s->count = count, s->arg = arg, s->gap = gap;
     s->lag = 0, s->own = 0;
     s->flips = n + twice, s->n = n, s->twice = twice;
-    for (uint32_t i = 0; i < n && i < 2; i++)
+    for (uint32_t i = 0; i < n && i < 2; i++) /* recovered as the posted build has it: a third (30 to 120) is not noted */
         s->index[i] = index[i];
     if (!from)
         from = at;

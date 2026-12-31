@@ -96,11 +96,11 @@ void stage_block(uint32_t at, uint32_t width, uint32_t height, float phase)
 /* the same in two steps, for a frame that has more to put in between: the barrier and the runs, then the marker */
 int stage_emit_begin(struct cb_head *cb, const struct run *runs, uint32_t count, uint32_t value)
 {
-    uint32_t words[NG_BARRIER_WORDS + 3 * NG_DISPATCH_MAX_WORDS];
+    uint32_t words[NG_BARRIER_WORDS + STAGE_RUNS * NG_DISPATCH_MAX_WORDS];
     struct ng_words w = { words, words + sizeof words / sizeof words[0], 0 };
     const uint64_t base = (uint64_t)(uintptr_t)gpu;
     ng_emit_barrier(&w, base + OFF_FENCE2, value);
-    for (uint32_t i = 0; i < count && i < 3; i++)
+    for (uint32_t i = 0; i < count && i < STAGE_RUNS; i++)
         if (ng_emit_dispatch(&w, runs[i].sh, base + runs[i].code_at, table2(runs[i].table),
                              ng_groups(runs[i].width, runs[i].sh->workgroup[0]),
                              ng_groups(runs[i].height, runs[i].sh->workgroup[1])) != 0) {
@@ -120,11 +120,11 @@ int stage_emit_end(struct cb_head *cb, uint32_t value)
 
 int stage_emit_runs(struct cb_head *cb, const struct run *runs, uint32_t count, uint32_t value)
 {
-    uint32_t words[NG_BARRIER_WORDS + 3 * NG_DISPATCH_MAX_WORDS + NG_DONE_WORDS];
+    uint32_t words[NG_BARRIER_WORDS + STAGE_RUNS * NG_DISPATCH_MAX_WORDS + NG_DONE_WORDS];
     struct ng_words w = { words, words + sizeof words / sizeof words[0], 0 };
     const uint64_t base = (uint64_t)(uintptr_t)gpu;
     ng_emit_barrier(&w, base + OFF_FENCE2, value); /* what the game drew is in memory before NG reads it */
-    for (uint32_t i = 0; i < count && i < 3; i++)
+    for (uint32_t i = 0; i < count && i < STAGE_RUNS; i++)
         if (ng_emit_dispatch(&w, runs[i].sh, base + runs[i].code_at, table2(runs[i].table),
                              ng_groups(runs[i].width, runs[i].sh->workgroup[0]),
                              ng_groups(runs[i].height, runs[i].sh->workgroup[1])) != 0) {

@@ -58,6 +58,14 @@
                              * from before its text went in (core/text.c): [NG buffer k][the game's newer buffer c] */
 #define TABLE_AS_IS 24u     /* to 31: the copy of the game's newer buffer c into NG buffer k as it is, [k][c]: the added
                              * frames when no older frame without NG's text is there (core/show.c, text_older_marked) */
+/* the same tables for NG's buffers 4 and 5 (30 to 120, three added frames: blocks 6 and 7), which the 8-bit tables' place has
+ * no room for: at 0xf3000, after the text layer's ring. For each buffer k: + (k - 4) * MORE_STEP the mix [c], + MORE_CLEAN
+ * the mix with block 2 as the older frame [c], + MORE_AS_IS the newer frame as it is [c] */
+#define OFF_TABLE_MORE 0xf3000u
+#define TABLE_MORE  ((OFF_TABLE_MORE - OFF_TABLE2) / TABLE2_STEP)
+#define MORE_CLEAN  2u
+#define MORE_AS_IS  4u
+#define MORE_STEP   6u
 #define OFF_UBO6    0x1600u
 /* MOTION's places (core/motion.c): its shaders' code, then its barrier's fence, the snapshot's blocks and tables
  * (0x100 and 0x400 on), then a ring of places (four frames of the game, two added frames each), each with its
@@ -76,15 +84,16 @@
 #define OFF_POST         0xac000u
 #define POST_RING_STEP   0x400u
 /* the text layer's places (core/text.c), 0xb0000 to 0xcffff: the 8-bit variant's code, its barrier's fence and end
- * marker, a ring of frames (each a frame block, a table for each frame drawn into and one for the copy of the game's
- * frame), the 10-bit variant's code, the font, two grids. The 8-bit variant has 16 KiB (more than 8 since it draws the
- * settings card's text, 2026-12-10), the 10-bit one 7.5 KiB after the ring (more than 4 since it draws the settings
- * card too, the same day): core/text.c ready() checks both */
+ * marker, the 10-bit variant's code, the font, two grids. The 8-bit variant has 16 KiB (more than 8 since it draws the
+ * settings card's text, 2026-12-10), the 10-bit one 7.5 KiB (more than 4 since it draws the settings card too, the same
+ * day): core/text.c ready() checks both. Its ring of frames (each a frame block, a table for each frame drawn into and one
+ * for the copy of the game's frame) lies at 0xf0000, after the UI layer's places: with a fourth frame drawn into (30 to
+ * 120: three added frames and the game's) it no longer fits between the marker and the 10-bit variant's code */
 #define OFF_TEXT_CODE     0xb0000u /* shaders/text/text */
 #define OFF_TEXT          0xb4000u /* the fence; the end marker at + 0x40 */
-#define OFF_TEXT_RING     0xb4100u
-#define TEXT_RING_STEP    0x800u
-#define OFF_TEXT_CODE_HDR 0xb6200u /* shaders/text/text_hdr, after the ring (core/text.c: the ring fits) */
+#define OFF_TEXT_RING     0xf0000u
+#define TEXT_RING_STEP    0xa00u
+#define OFF_TEXT_CODE_HDR 0xb6200u /* shaders/text/text_hdr */
 #define OFF_TEXT_FONT     0xb8000u
 #define OFF_TEXT_GRID     0xc0000u
 #define TEXT_GRID_STEP    0x8000u
@@ -93,12 +102,15 @@
  * the 10-bit variants' code, each on MOTION_CODE_ALIGN */
 #define OFF_HDR_TABLE    0x100000u /* tables of TABLE2_STEP: [HDR_MIX + k * 2 + c] the mix into NG buffer k (0..3) with
                                     * the game's newer buffer c, [HDR_COUNTER + c] the counter, [HDR_MIX_CLEAN + k * 2 + c]
-                                    * the mix with the older frame from block 2 (TABLE_MIX_CLEAN) */
+                                    * the mix with the older frame from block 2 (TABLE_MIX_CLEAN); [HDR_MORE + (k - 4) *
+                                    * HDR_MORE_STEP + c] and + MORE_CLEAN both for NG buffers 4 and 5 (TABLE_MORE) */
 #define TABLE_HDR        ((OFF_HDR_TABLE - OFF_TABLE2) / TABLE2_STEP) /* their numbers for table2() */
 #define HDR_MIX          0u   /* to 7: as the 8-bit tables 1..4 (k 0, 1) and TABLE_MIX2 .. + 3 (k 2, 3) */
 #define HDR_COUNTER      8u   /* and 9: as TABLE_OVERLAY + 0..1 */
 #define HDR_MIX_CLEAN    10u  /* to 17: as TABLE_MIX_CLEAN + 0..7 */
-#define HDR_TABLES       18u
+#define HDR_MORE         18u  /* to 25 */
+#define HDR_MORE_STEP    4u
+#define HDR_TABLES       26u
 #define OFF_HDR_CODE     0x102000u /* shaders/motion/resolve_hdr, shaders/post/sharpen_hdr, shaders/probe/overlay_hdr */
 #define OFF_HDR_END      0x140000u
 _Static_assert(OFF_HDR_TABLE + HDR_TABLES * TABLE2_STEP <= OFF_HDR_CODE, "HDR's tables run into its code");
@@ -117,7 +129,8 @@ _Static_assert(OFF_HDR_CODE % MOTION_CODE_ALIGN == 0 && OFF_HDR_CODE < OFF_HDR_E
 #define FSR3_END         0x1a0000u
 /* the text layer's second place (core/text.c), 0x1a0000 .. 0x1bffff: the intro's sunset look (intro_style 1), the
  * picture of tools/gen_sunset.py (core/text.h TEXT_PICTURE_BYTES), copied in once with the font. The rest of the
- * block, 0x1c0000 .. 0x1fffff, is free, and so is 0xf0000 .. 0xfffff between the UI layer's places and HDR's */
+ * block, 0x1c0000 .. 0x1fffff, is free, and so is 0xf3c00 .. 0xfffff between the tables of NG's buffers 4 and 5 and
+ * HDR's places */
 #define OFF_TEXT_PICTURE 0x1a0000u
 #define TEXT_PICTURE_END 0x1c0000u
 /* the pack generator's places (core/pack.c), only in a block of GPU_BYTES_PACK: the pack file as it was read (the
@@ -154,6 +167,8 @@ _Static_assert(OFF_HDR_CODE % MOTION_CODE_ALIGN == 0 && OFF_HDR_CODE < OFF_HDR_E
 #define OFF_UI_CODE    0xd8000u
 #define OFF_UI_END     0xf0000u
 _Static_assert(TEXT_END <= OFF_UI, "the text layer's places run into the UI layer's");
+_Static_assert(OFF_UI_END <= OFF_TEXT_RING, "the UI layer's places run into the text layer's ring");
+_Static_assert(OFF_TABLE_MORE + 2 * MORE_STEP * TABLE2_STEP <= OFF_HDR_TABLE, "the tables of NG's buffers 4 and 5 run into HDR's");
 #include "layout.h" /* the borders between the regions above that no single file owns */
 
 typedef int32_t (*alloc_fn)(int64_t, int64_t, uint64_t, uint64_t, int32_t, int64_t *);
@@ -223,6 +238,8 @@ uint64_t table2(uint32_t which);
 void table2_write(uint32_t which, const struct ngs_header *sh, uint64_t ubo, const struct ng_image *images, uint32_t count);
 void stage_block_sizes(uint32_t at, uint32_t render_w, uint32_t render_h, uint32_t width, uint32_t height, float phase);
 void stage_block(uint32_t at, uint32_t width, uint32_t height, float phase);
+#define NG_ADDED_MOST 3u /* added frames for one of the game's, at most: 30 to 120's */
+#define STAGE_RUNS 4u /* of one frame, at most: three added frames mixed, and the counter */
 int stage_emit_begin(struct cb_head *cb, const struct run *runs, uint32_t count, uint32_t value);
 int stage_emit_end(struct cb_head *cb, uint32_t value);
 int stage_emit_runs(struct cb_head *cb, const struct run *runs, uint32_t count, uint32_t value);
@@ -239,6 +256,7 @@ extern struct ng_launch *launch;
 extern const struct ngs_header *copy_shader, *overlay_shader;
 extern uint32_t copy_height, shown_w, shown_h, overlay_ok, mix_base, rate_set, copy_progress_at;
 extern uint64_t show_t0, rate_handle;
+int four_state(void);
 int32_t show_rate(uint64_t handle);
 int32_t show_first_rate(uint64_t handle); /* the first one: decides Unlocked (mode 3) for the core's life */
 int show_unlocked(void);
@@ -388,6 +406,7 @@ int pack_file_there(void); /* core/entry.c: the pack's file can be opened */
 int pack_ready(const uint32_t *buffers, uint32_t count, uint32_t index, int idle, struct cb_head *cb);
 void pack_watch(const struct cb_head *cb); /* each frame while Generator is MOTION: a pack stopped for the buffer's room tries again */
 int pack_emit(struct cb_head *cb);
+int pack_state(void);
 int pack_fallback(void);
 int pack_holds(void);
 int pack_fits(uint32_t count);

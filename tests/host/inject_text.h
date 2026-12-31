@@ -116,16 +116,16 @@ static int text_gpu(uint64_t code, const uint32_t *user, const uint32_t *groups,
     const int hdr = (code & 0x1fffff) == 0xb6200;
     const uint64_t ubo = t_buffer_at(t->ubo), grid = t_buffer_at(t->grid), font = t_buffer_at(t->font), to = t_image_at(t->dst);
     const uint64_t seen = t_buffer_at(t->seen);
-    /* the frame block sits in the ring at 0xb4100 + n * 0x800 of the 64 KiB-aligned GPU block; the probes' at + 0x40 */
-    const uint32_t in_ring = (uint32_t)((ubo & 0xffff) - 0x4100) % 0x800;
-    if ((ubo & 0xffff) < 0x4100 || (in_ring != 0 && in_ring != 0x40) || ((ubo & 0xffff) - 0x4100) / 0x800 >= 4)
+    /* the frame block sits in the ring at 0xf0000 + n * 0xa00 of the 64 KiB-aligned GPU block; the probes' at + 0x40 */
+    const uint32_t in_ring = (uint32_t)(ubo & 0xffff) % 0xa00;
+    if ((in_ring != 0 && in_ring != 0x40) || (ubo & 0xffff) / 0xa00 >= 4)
         return -60;
     const int probes = in_ring == 0x40;
     const uint64_t place = ubo - in_ring;
-    const uint64_t base = place - 0xb4100 - ((place & 0xffff) - 0x4100);
+    const uint64_t base = place - 0xf0000 - (place & 0xffff);
     if (code != base + (hdr ? 0xb6200 : 0xb0000) || font != base + 0xb8000 || (grid != base + 0xc0000 && grid != base + 0xc8000))
         return -61;
-    if (seen < place + 0x80 || seen >= place + 0x80 + 3 * 16 || (seen - place) % 16 || t->seen[2] != 16)
+    if (seen < place + 0x80 || seen >= place + 0x80 + 4 * 16 || (seen - place) % 16 || t->seen[2] != 16)
         return -65; /* the counts under the logo: this target's own, between the frame block and the tables */
     if ((t->dst[3] & 0x01f00000) != 0x01b00000 || format_of(t->dst) != (hdr ? 50u : 56u) || !to || t->dst[4])
         return -62; /* the display's tiled layout, the frame's format */

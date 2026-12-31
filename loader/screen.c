@@ -1,7 +1,7 @@
 /* screen.c - what NG knows of the screen from one game start to the next: does it offer 120 Hz output.
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * The modes 40 to 120 and 60 to 120 need a 120 Hz screen. The system answers that only inside the game, at its first
+ * The modes 40 to 120, 60 to 120 and 30 to 120 need a 120 Hz screen. The system answers that only inside the game, at its first
  * registration of its scan-out buffers (core/regstub.c asks there, at every start), and that is after the launch stop,
  * where the game's frame limit is lifted and the mode's patches (the upscaler's and graphics' autos) go in. The loader
  * cannot ask before: the question needs the game's video output, and the payload SDK has no call for the loader. So:
@@ -30,7 +30,8 @@
  * answer: the player's choice stays, the status line and a notification say why this start runs another one.
  * A Frame Rates change while the game runs (the switch mode_now=1; ps5-mvfg's Mode takes effect at once) is decided
  * here too (ng_change_*), and loader/main.c mode_change carries it out: the core asks for 120 Hz and takes the mode
- * (core/show.c change_step), then the game's frame limit follows what the start runs now. To or from Unlocked, and the
+ * (core/show.c change_step), then the game's frame limit follows what the start runs now. To or from Unlocked and 30 to
+ * 120 (its eight blocks are taken only at the game's first registration of its scan-out buffers), and the
  * upscaler's and graphics' autos (code patches of the launch), wait for the next start.
  */
 #include <fcntl.h>
@@ -46,7 +47,8 @@
 
 static const char *mode_name(int mode)
 {
-    return mode == 1 ? "40 to 120" : mode == 2 ? "60 to 120" : mode == 3 ? "Unlocked" : "30 to 60";
+    return mode == 1 ? "40 to 120" : mode == 2 ? "60 to 120" : mode == 3 ? "Unlocked"
+           : mode == NG_MODE_30_TO_120 ? "30 to 120" : "30 to 60";
 }
 
 int ng_screen_read(const char *path)
@@ -386,12 +388,12 @@ int ng_change_next(const struct ng_change *c, int want, int running, int now)
 {
     if (c->asked >= 0)
         return NG_CHANGE_NEXT_WAIT;
-    if (want == running || want < 0 || want > 3)
+    if (want == running || want < 0 || want > NG_MODE_30_TO_120)
         return NG_CHANGE_NEXT_NONE;
     if (!now)
         return NG_CHANGE_NEXT_START;
-    if (want == 3 || running == 3)
-        return NG_CHANGE_NEXT_UNLOCKED;
+    if (want == 3 || want == NG_MODE_30_TO_120 || running == 3 || running == NG_MODE_30_TO_120)
+        return NG_CHANGE_NEXT_UNLOCKED; /* 30 to 120's eight blocks are taken at the game start only */
     if (want == c->refused)
         return NG_CHANGE_NEXT_REFUSED;
     return NG_CHANGE_NEXT_ASK;
@@ -499,8 +501,8 @@ int ng_change_status(char *out, size_t cap, const struct ng_change *c, const str
                  mode_name(run));
         break;
     case NG_CHANGE_NEXT_UNLOCKED:
-        snprintf(head, sizeof head, "%s set, %s runs: to or from Unlocked waits for the next game start", mode_name(want),
-                 mode_name(run));
+        snprintf(head, sizeof head, "%s set, %s runs: to or from %s waits for the next game start", mode_name(want),
+                 mode_name(run), want == 3 || running == 3 ? "Unlocked" : "30 to 120");
         break;
     case NG_CHANGE_NEXT_REFUSED:
         if (c->why == NG_CHANGE_MEMORY)
@@ -580,6 +582,7 @@ static void output_disagree(char *buf, size_t cap, const struct ng_screen_run *s
                                                   "both a screen with VRR at its lowest rate, about 20.9 ms)");
     snprintf(buf, cap, "DISAGREE: the system granted 120 Hz, but the display measures %.2f ms a frame, so %s; %s%s", at,
              s->mode == 1 ? "40 to 120 adds 1 frame to each frame of the game, not 2"
+             : s->mode == NG_MODE_30_TO_120 ? "30 to 120 adds 1 frame to each frame of the game, not 3"
                           : "the time grid and Anti-Lag run on that frame (60 to 120 adds 1 frame either way)",
              what, flips);
 }
@@ -762,7 +765,8 @@ static void added_part(struct added_line *a, int code, const char *fmt, ...)
 }
 
 /* Words what the core and the launch decided (ng_mode_run_why, ng_display_adds_two); decides nothing. NG's scan-out
- * buffers are not among them: the launch asks for 4 and the blob takes all or none, so a stage that shows has 4 */
+ * buffers are among them for 30 to 120 alone, which needs six: the blob takes the blocks for four or none, so a stage
+ * that shows has four */
 int ng_screen_added(char *out, size_t cap, const struct ng_screen_run *s, int *head)
 {
     const struct ng_screen_seen *v = &s->seen;
@@ -777,6 +781,10 @@ int ng_screen_added(char *out, size_t cap, const struct ng_screen_run *s, int *h
     if (ng_mode_asks_120hz(s->mode) && run == 0)
         added_part(&a, NG_ADDED_RUN, "%s set, the start runs 30 to 60 (output_decision=: %s)", mode_name(s->mode),
                    output_case(buf, sizeof buf, s, why, ng_display_120hz(v->measured, v->tsc_hz)));
+    else if (s->mode == NG_MODE_30_TO_120 && run == NG_MODE_30_TO_120 && v->mode_live && v->mode_live != NG_MODE_30_TO_120 + 1)
+        added_part(&a, NG_ADDED_PACK, "30 to 120 set, 30 to 60 runs now: its three added frames need the LSFG 4 pack running "
+                   "(lsfg4=), Generator MOTION, eight blocks (launch_blocks=) and a display frame under 10 ms (%.2f ms)",
+                   ms_of(v, v->vblank));
     if (v->mode_live == 2 && !two) {
         if (v->flip_check == 1)
             snprintf(flips, sizeof flips, "the flips are timed: %u runs, %u at %.1f ms a flip or less of the %u that take "
@@ -807,6 +815,9 @@ int ng_screen_added(char *out, size_t cap, const struct ng_screen_run *s, int *h
         added_part(&a, NG_ADDED_MIX, "40 to 120 adds 1 frame, not 2: the last frame of the game had the mix, none of the "
                    "generator's (%u of %u frames of the game so far; why the generator made none: upscaler_hooked=, fsr3=, "
                    "lsfg4=, motion_memory=)", v->mix, v->shown);
+    if (v->mode_live == NG_MODE_30_TO_120 + 1 && v->added < 3)
+        added_part(&a, NG_ADDED_MIX, "30 to 120 adds %u frame, not 3: the last frame of the game had none of the pack's "
+                   "(lsfg4=)", v->added);
     /* a measure, not a cause: a flip late for the GPU or the game reads slower (core/show.c rate_look), so a game
      * slower than the mode reads a slower rate too */
     if (v->mode_live && v->rate_other)

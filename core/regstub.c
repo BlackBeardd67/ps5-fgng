@@ -6,8 +6,8 @@
  *
  * What it does on the game's first call: asks whether the screen offers 120 Hz output and requests it if the loader
  * wants it, and takes NG's blocks of
- * direct memory (all or none), then NG's menu block when the loader asked for one (after the blocks, which keep the
- * first claim on the game's memory; never given back). On that call and on
+ * direct memory (all, the first six of eight, or none), then NG's menu block when the loader asked for one (after the
+ * blocks, which keep the first claim on the game's memory; never given back). On that call and on
  * every later call for the same buffers: registers the game's buffers with NG's appended, in the game's one call.
  * If the system refuses that, the game's own call goes through unchanged. The game always gets its answer.
  */
@@ -36,64 +36,74 @@ static inline __attribute__((always_inline)) struct ng_launch *launch(void)
     return (struct ng_launch *)(uintptr_t)p;
 }
 
+/* NG's blocks, then NG's menu block (common/ng_gametab.h), by one loop: this page has little room in the game's padding.
+ * The blocks are all taken, or the first six of eight (30 to 120 then runs as 30 to 60), or none: a game short of
+ * memory keeps every byte. The menu block, one of menu_bytes, is asked for only when the loader wrote a size and NG's own
+ * blocks were taken. The loader fills it later and reads every answer from here */
 static inline __attribute__((always_inline)) void take(struct ng_launch *l)
 {
-    uint32_t n = l->blocks_want > NG_LAUNCH_BLOCKS ? NG_LAUNCH_BLOCKS : l->blocks_want, got = 0;
-    int32_t rc = 0;
-    for (; got < n; got++) {
+    uint32_t n = l->blocks_want > NG_LAUNCH_BLOCKS ? NG_LAUNCH_BLOCKS : l->blocks_want;
+    int64_t seventh = 0; /* the seventh block's physical address: the block has no place for it, and needs none after */
+    uint32_t got = 0;
+    for (;;) {
+        const int menu = got == n;
+        if (menu) {
+            l->blocks = got;
+            if (!l->menu_bytes)
+                return; /* called once per game: menu_taken needs no look */
+        }
+        const uint64_t bytes = menu ? l->menu_bytes : l->block_bytes;
         int64_t phys = 0;
-        rc = ((alloc_fn)l->fn_alloc_direct)(0, (int64_t)l->direct_end, l->block_bytes, BLOCK_ALIGN, BLOCK_TYPE, &phys);
-        if (rc != 0)
-            break;
         void *at = 0;
-        rc = ((map_fn)l->fn_map_direct)(&at, l->block_bytes, BLOCK_PROT, 0, phys, BLOCK_ALIGN);
-        if (rc != 0 || !at) {
-            ((release_fn)l->fn_release_direct)(phys, l->block_bytes);
-            if (rc == 0)
-                rc = -1;
-            break;
-        }
-        l->block_at[got] = (uint64_t)(uintptr_t)at;
-        l->block_phys[got] = (uint64_t)phys;
-    }
-    if (got < n) { /* all or none: a game short of memory keeps every byte */
-        for (uint32_t i = 0; i < got; i++) {
-            ((unmap_fn)l->fn_munmap)((void *)(uintptr_t)l->block_at[i], l->block_bytes);
-            ((release_fn)l->fn_release_direct)((int64_t)l->block_phys[i], l->block_bytes);
-            l->block_at[i] = 0;
-            l->block_phys[i] = 0;
-        }
-        l->take_rc = rc;
-        got = 0;
-    }
-    l->blocks = got;
-}
-
-/* NG's menu block (common/ng_gametab.h): one block of menu_bytes, as the blocks are taken; asked for only when the
- * loader wrote a size and NG's own blocks were taken. The loader fills it later and reads every answer from here */
-static inline __attribute__((always_inline)) void menu(struct ng_launch *l)
-{
-    if (!l->menu_bytes)
-        return; /* called once per game, with the blocks: menu_taken needs no look */
-    int32_t rc = 1;
-    if (l->blocks) {
-        int64_t phys = 0;
-        rc = ((alloc_fn)l->fn_alloc_direct)(0, (int64_t)l->direct_end, l->menu_bytes, BLOCK_ALIGN, BLOCK_TYPE, &phys);
-        if (rc == 0) {
-            void *at = 0;
-            rc = ((map_fn)l->fn_map_direct)(&at, l->menu_bytes, BLOCK_PROT, 0, phys, BLOCK_ALIGN);
-            if (rc != 0 || !at) {
-                ((release_fn)l->fn_release_direct)(phys, l->menu_bytes);
-                if (rc == 0)
+        int32_t rc = 1;
+        if (!menu || got) {
+            rc = ((alloc_fn)l->fn_alloc_direct)(0, (int64_t)l->direct_end, bytes, BLOCK_ALIGN, BLOCK_TYPE, &phys);
+            if (rc == 0) {
+                rc = ((map_fn)l->fn_map_direct)(&at, bytes, BLOCK_PROT, 0, phys, BLOCK_ALIGN);
+                if (rc == 0 && !at)
                     rc = -1;
-            } else {
+                if (rc != 0)
+                    ((release_fn)l->fn_release_direct)(phys, bytes);
+            }
+        }
+        if (menu) {
+            if (rc == 0) {
                 l->menu_phys = (uint64_t)phys;
                 l->menu_at = (uint64_t)(uintptr_t)at;
             }
+            l->menu_rc = rc;
+            l->menu_taken = 1;
+            return;
         }
+        if (rc == 0) {
+            if (got < NG_LAUNCH_FIRST) {
+                l->block_at[got] = (uint64_t)(uintptr_t)at;
+                l->block_phys[got] = (uint64_t)phys;
+            } else {
+                l->more_at[got - NG_LAUNCH_FIRST] = (uint64_t)(uintptr_t)at;
+                if (got == NG_LAUNCH_FIRST)
+                    seventh = phys;
+            }
+            got++;
+            continue;
+        }
+        l->take_rc = rc;
+        n = got >= NG_LAUNCH_FIRST ? NG_LAUNCH_FIRST : 0;
+        uint32_t i = got;
+        while (i > n) { /* back, the last first: of the last two only the seventh can be held here */
+            i--;
+            volatile uint64_t *block = &l->more_at[0];
+            if (!n) {
+                block = &l->block_at[i];
+                seventh = (int64_t)l->block_phys[i];
+                l->block_phys[i] = 0;
+            }
+            ((unmap_fn)l->fn_munmap)((void *)(uintptr_t)*block, bytes);
+            ((release_fn)l->fn_release_direct)(seventh, bytes);
+            *block = 0;
+        }
+        got = i;
     }
-    l->menu_rc = rc;
-    l->menu_taken = 1;
 }
 
 __attribute__((section(".text.entry"), used))
@@ -105,7 +115,6 @@ uint64_t ng_regstub(uint64_t handle, uint64_t set_index, uint64_t start_index, u
     if (!l->taken) {
         l->taken = 1;
         take(l);
-        menu(l);
     }
 
     /* 120 Hz, once, before the game's first registration (where the PS Patch System's "120 Hz forced" asks too). The
@@ -119,7 +128,7 @@ uint64_t ng_regstub(uint64_t handle, uint64_t set_index, uint64_t start_index, u
                                               start_index == l->start_index && count == l->game_count);
     if (ours && buffers && attribute && count && count <= NG_LAUNCH_GAME_BUFFERS && same) {
         const volatile struct record *game = (const volatile struct record *)(uintptr_t)buffers;
-        volatile struct record all[NG_LAUNCH_GAME_BUFFERS + NG_LAUNCH_BLOCKS];
+        volatile struct record all[NG_LAUNCH_GAME_BUFFERS + NG_LAUNCH_SHOWN];
         for (uint64_t i = 0; i < count; i++) {
             all[i].data = game[i].data;
             all[i].meta = game[i].meta;
@@ -129,7 +138,7 @@ uint64_t ng_regstub(uint64_t handle, uint64_t set_index, uint64_t start_index, u
         for (uint32_t i = 0; i < ours; i++) {
             /* the game's first record with NG's address: with the other fields empty the system registers the
              * buffer and then shows black (first NG launch run; ps5-mvfg notes the same) */
-            all[count + i].data = l->block_at[ng_launch_shown(i)];
+            all[count + i].data = ng_launch_block(l, ng_launch_shown(i));
             all[count + i].meta = game[0].meta;
             all[count + i].r0 = game[0].r0;
             all[count + i].r1 = game[0].r1;

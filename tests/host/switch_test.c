@@ -301,7 +301,10 @@ int main(void)
     EXPECT(NG_DEF_debugger_wait == 25 && ng_cfg_set(&cfg, "debugger_wait", 13, "0", 1) == 0 && NG_SW(&cfg, debugger_wait) == 0 &&
            ng_cfg_set(&cfg, "debugger_wait", 13, "121", 3) == -3);
     /* mode 3, Unlocked (ps5-mvfg's UNLOCKED): the frame limit lifted, no 120 Hz asked for; 1 and 2 both, 0 neither */
-    EXPECT(ng_cfg_set(&cfg, "mode", 4, "3", 1) == 0 && NG_SW(&cfg, mode) == 3 && ng_cfg_set(&cfg, "mode", 4, "4", 1) == -3);
+    EXPECT(ng_cfg_set(&cfg, "mode", 4, "3", 1) == 0 && NG_SW(&cfg, mode) == 3);
+    /* mode 4, 30 to 120: 120 Hz asked for, the game's own limit left as it is */
+    EXPECT(ng_cfg_set(&cfg, "mode", 4, "4", 1) == 0 && NG_SW(&cfg, mode) == 4 && !ng_mode_lifts(4) && ng_mode_asks_120hz(4) &&
+           ng_cfg_set(&cfg, "mode", 4, "5", 1) == -3);
     EXPECT(ng_mode_lifts(3) && !ng_mode_asks_120hz(3) && ng_mode_lifts(1) && ng_mode_asks_120hz(1) && ng_mode_lifts(2) &&
            ng_mode_asks_120hz(2) && !ng_mode_lifts(0) && !ng_mode_asks_120hz(0));
     /* intro_style: the start's logo as the pink outline (0) or the sunset (1, the default: the owner chose it); a

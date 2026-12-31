@@ -374,17 +374,19 @@ void hdr_tables(void)
 static void tables_write(void)
 {
     const struct ngs_header *blend = (const struct ngs_header *)ng_probe_blend;
-    for (uint32_t k = 0; k < 4; k++) /* NG's four scan-out buffers, as show.c's tables_refresh */
-        for (uint32_t c = 0; c < 2 && launch->block_at[ng_launch_shown(k)]; c++) {
+    for (uint32_t k = 0; k < NG_LAUNCH_SHOWN; k++) /* NG's scan-out buffers, as show.c's tables_refresh */
+        for (uint32_t c = 0; c < 2 && ng_launch_block(launch, ng_launch_shown(k)); c++) {
+            const uint32_t mix = k < 4 ? HDR_MIX + k * 2 : HDR_MORE + (k - 4) * HDR_MORE_STEP;
+            const uint32_t clean = k < 4 ? HDR_MIX_CLEAN + k * 2 : mix + MORE_CLEAN;
             struct ng_image images[3];
-            const uint64_t at[3] = { launch->game_buffer[1 - c], launch->game_buffer[c], launch->block_at[ng_launch_shown(k)] };
+            const uint64_t at[3] = { launch->game_buffer[1 - c], launch->game_buffer[c], ng_launch_block(launch, ng_launch_shown(k)) };
             for (uint32_t i = 0; i < 3; i++) {
                 ng_image_linear(&images[i], NG_FMT_RGB10A2, COPY_WIDTH, copy_height);
                 images[i].address = at[i];
             }
-            table2_write(TABLE_HDR + HDR_MIX + k * 2 + c, blend, OFF_UBO3, images, 3);
+            table2_write(TABLE_HDR + mix + c, blend, OFF_UBO3, images, 3);
             images[0].address = launch->block_at[2]; /* the older frame from the text layer's copy (core/text.c) */
-            table2_write(TABLE_HDR + HDR_MIX_CLEAN + k * 2 + c, blend, OFF_UBO3, images, 3);
+            table2_write(TABLE_HDR + clean + c, blend, OFF_UBO3, images, 3);
         }
     const struct ngs_header *o = variant(V_OVERLAY);
     for (uint32_t c = 0; c < 2 && overlay_shader; c++) { /* as show.c's, with the 10-bit format */
@@ -419,6 +421,9 @@ void hdr_runs(struct run *runs, uint32_t count)
             runs[i].table = TABLE_HDR + HDR_MIX + 4 + runs[i].table - TABLE_MIX2; /* the mix, NG buffers 2, 3 */
         } else if (runs[i].code_at == OFF_CODE3 && runs[i].table >= TABLE_MIX_CLEAN && runs[i].table < TABLE_MIX_CLEAN + 8) {
             runs[i].table = TABLE_HDR + HDR_MIX_CLEAN + runs[i].table - TABLE_MIX_CLEAN; /* the older frame from block 2 */
+        } else if (runs[i].code_at == OFF_CODE3 && runs[i].table >= TABLE_MORE && runs[i].table < TABLE_MORE + 2 * MORE_STEP) {
+            const uint32_t at = runs[i].table - TABLE_MORE; /* both mixes, NG buffers 4, 5 */
+            runs[i].table = TABLE_HDR + HDR_MORE + at / MORE_STEP * HDR_MORE_STEP + at % MORE_STEP;
         }
     }
 }
