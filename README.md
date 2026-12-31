@@ -1,3 +1,17 @@
+> **Fork (`BlackBeardd67/ps5-fgng-ultrawide`) — `v1.0.1-lsfg4-ultrawide`**
+>
+> Combines [`Swordpdf/ps5-fgng` `v1.0.1-lsfg4`](https://github.com/Swordpdf/ps5-fgng/releases/tag/v1.0.1) (`01.003.001` & `01.002.001`, FW `14.23–14.42`, `30 → 120` LSFG 4, measured LAG, 512 MiB GPU budget, VRR #267, VI.QSSR #323) with [`meer-cha/ps5-fgng`](https://github.com/meer-cha/ps5-fgng)'s:
+> - **Un-stretched Ultrawide `21:9` / `32:9` UI / HUD / Scaleform** (`01.003.001`)
+> - **Ultrawide-aware 1:1 FGNG overlay** (FPS counter, stats, frame-time graph, banners)
+> - **Rest Mode suspend/resume fix** ([Swordpdf/ps5-fgng#320](https://github.com/Swordpdf/ps5-fgng/pull/320))
+>
+> **PS5 Payload Manager source URL** (**Settings → Manage Sources → Add Source**):
+> ```text
+> https://raw.githubusercontent.com/BlackBeardd67/ps5-fgng-ultrawide/main/repo.json
+> ```
+>
+> *(Note: upstream `1.0.1` enables `Send Reports` by default — set `report_send=0` in `/data/ps5-fg-ng/settings.txt` or turn it off under Tools if you don't want telemetry sent.)*
+
 <p align="center">
   <img src="docs/readme/banner.png" alt="FGNG, FrameGen NextGeneration: frame generation for PS5 and PS5 Pro. 30 → 60, 40 → 120, 60 → 120 with MOTION, FSR 3.1 and LSFG 4.0" width="100%">
 </p>
