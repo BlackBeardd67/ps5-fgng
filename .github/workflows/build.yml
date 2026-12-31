@@ -56,6 +56,7 @@ jobs:
 
       - name: Build ps5-fg-ng (gen, shaders, core, loader)
         run: |
+          bash tools/get_mbedtls.sh
           make gen
           make -j"$(nproc)" ngsc PSBC_DIR="$PSBC_DIR"
           make -j"$(nproc)" shaders PSBC_DIR="$PSBC_DIR"
