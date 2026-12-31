@@ -115,7 +115,16 @@ int ng_extras_report(const struct ng_cfg *cfg, int kind, const char *why)
         n += ng_report_settings(head + n, sizeof head - (size_t)n, console.decided ? &launch_cfg : NULL, cfg);
     if (n > 0 && (size_t)n < sizeof head)
         n += ng_extras_status(head + n, sizeof head - (size_t)n);
-    const struct ng_report_in in = { NG_DIR, NG_PATCH_XML_DIR, NG_PATCH_PSP_FILE, head, kind, why };
+    /* the PS Patch System's file for the game: the one that is there, by the game's title IDs (the last one asked for when
+     * there is none) */
+    char psp[128] = "";
+    const struct ng_game *g = game_seen ? game_seen : ng_games[0];
+    for (int i = -1; i < 3 && (i < 0 || g->title_more[i]); i++) {
+        snprintf(psp, sizeof psp, NG_PATCH_PSP_FILE, i < 0 ? g->title_id : g->title_more[i]);
+        if (access(psp, F_OK) == 0)
+            break;
+    }
+    const struct ng_report_in in = { NG_DIR, NG_PATCH_XML_DIR, psp, head, kind, why };
     return ng_report_write(&in, report_said, sizeof report_said);
 }
 
