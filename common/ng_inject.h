@@ -468,11 +468,27 @@ _Static_assert(sizeof(struct ng_shared) <= 0x800, "struct ng_shared must end bef
 #define NG_STUB_PLACEHOLDER 0x5a5a474e31465a5aull
 
 /* the core image starts with this, so the loader can find the entry without a symbol table */
+/* The pack's file (core/pack.c) by the loader's hand, for a game that cannot open it itself, as the core image can come
+ * by the loader's hand (loader/inject.c ng_give_core). The loader says what file there is before it lets the core go;
+ * the core asks for it when its own open fails; the loader writes it into NG's GPU block and says so */
+enum ng_core_pack_state { NG_CORE_PACK_NOT_YET, NG_CORE_PACK_IN, NG_CORE_PACK_FAILED };
+struct ng_core_pack {
+    uint64_t bytes;          /* L  the file's size, 0 = there is none */
+    uint64_t sum;            /* L  its FNV-1a sum, 64 bits, as struct ng_shared image_sum */
+    volatile uint32_t asked; /* C  1 = the game could not open the file */
+    volatile uint32_t state; /* L  enum ng_core_pack_state */
+    uint64_t none;
+};
+#define NG_CORE_PACK_AT    0x200000u /* the file's place in NG's GPU block (core/core.h OFF_PACK_FILE) */
+#define NG_CORE_PACK_MAX   0xa0000u  /* and the room there */
+#define NG_CORE_PACK_BLOCK 0x400000u /* the GPU block that has the place (core/core.h GPU_BYTES_PACK) */
+
 struct ng_core_head {
     uint64_t magic;        /* NG_CORE_MAGIC */
     uint64_t entry_offset;
     uint64_t image_bytes;  /* file size */
     uint64_t memory_bytes; /* with the zeroed data after the file */
+    struct ng_core_pack pack; /* zeros in the file */
 };
 #define NG_CORE_MAGIC 0x3145524f43474e35ull /* "5NGCORE1" */
 

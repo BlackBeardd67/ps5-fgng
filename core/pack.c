@@ -64,6 +64,8 @@
  * from the start again once it ran for twice as long */
 #define RETRY_FIT     240u
 #define RETRY_TWICE   4u
+/* frames waited for the loader's write of the file, where the game cannot open it (20 seconds of a game at 30 FPS) */
+#define GIVEN_WAIT    600u
 
 /* The game's command buffer past the four pointers of struct cb_head, as core/motion.c and core/fsr3.c read the render
  * thread's (struct thread_cb there): its function for a fresh chunk, that function's argument, and the words the game
@@ -82,6 +84,8 @@ struct grow_cb {
 _Static_assert(OFF_PACK_FILE % 16u == 0 && OFF_PACK % 0x100u == 0 && OFF_PACK_FILE >= GPU_BYTES_WANT &&
                OFF_PACK_FILE < OFF_PACK && OFF_PACK < PACK_END && PACK_END <= GPU_BYTES_PACK,
                "the pack's places lie in the upper half of the larger GPU block");
+_Static_assert(NG_CORE_PACK_AT == OFF_PACK_FILE && NG_CORE_PACK_MAX == PACK_FILE_MAX && NG_CORE_PACK_BLOCK == GPU_BYTES_PACK,
+               "the loader writes the file where the core looks for it");
 _Static_assert(FRAME_RING >= 2 && FRAME_RING <= NG_GRAPH_RING_MAX, "the graph's ring is NG's frame ring");
 _Static_assert(ZERO_STEP % 64u == 0 && GPU_ALIGN % 64u == 0, "the work memory is cleared in whole cache lines");
 
@@ -89,10 +93,14 @@ typedef int (*open_fn)(const char *, int);
 typedef int64_t (*read_fn)(int, void *, uint64_t);
 typedef int (*close_fn)(int);
 
+extern struct ng_core_pack ng_core_pack __attribute__((visibility("hidden"))); /* core/core.ld, in the image's head */
+
 static struct ng_graph graph;
 static uint32_t state;      /* enum ng_pack_state */
 static uint32_t state_why;  /* enum ng_pack_why, as said with the state */
+static int given;           /* the game cannot open it: the loader was asked for it (struct ng_core_pack) */
 static int there;           /* the file could be opened when the core started */
+static uint32_t given_waits; /* frames waited for the loader's write */
 static int file_why = -1;   /* -1 not read yet, 0 read and whole (file_bytes), else why not (enum ng_pack_why) */
 static int32_t file_detail;
 static uint32_t file_bytes;
@@ -119,6 +127,7 @@ static void say(uint32_t st, uint32_t why, int32_t detail)
     struct ng_pack_report *const r = rep();
     state = st, state_why = why;
     r->state = st, r->why = why, r->detail = detail, r->there = (uint32_t)there;
+    r->given = (uint32_t)given;
 }
 
 /* the command buffer had no room, frame after frame: MOTION runs until pack_watch lets the pack try again */
@@ -127,16 +136,21 @@ static int stopped_for_room(void)
     return state == NG_PACK_UNFIT && state_why == NG_PACK_CMD_ROOM;
 }
 
-/* core/entry.c, before NG's GPU block is asked: 1 = the pack's file can be opened */
+/* core/entry.c, before NG's GPU block is asked: 1 = the pack's file can be opened, or the game cannot open it and the
+ * loader has it (then it is asked for it here: struct ng_core_pack) */
 int pack_file_there(void)
 {
-    there = 0;
+    given = 0, there = 0;
     if (g->fn_open && g->fn_read && g->fn_close) {
         const int fd = ((open_fn)g->fn_open)(PACK_PATH, 0);
         if (fd >= 0) {
             ((close_fn)g->fn_close)(fd);
             there = 1;
         }
+    }
+    if (!there && ng_core_pack.bytes) {
+        given = 1, there = 1;
+        ng_core_pack.asked = 1;
     }
     return there;
 }
@@ -169,6 +183,30 @@ static int file_take(void)
         return NG_PACK_BAD;
     }
     return 0;
+}
+
+/* the file the loader writes there in the game's place: -1 = not in yet (asked again at the next frame), 0, or why not.
+ * Read by the processor and the GPU from memory: what the processor's cache holds of the place goes first */
+static int file_given(void)
+{
+    if (ng_core_pack.bytes > PACK_FILE_MAX)
+        return NG_PACK_TOO_LARGE;
+    if (ng_core_pack.bytes < sizeof(struct ngp_header))
+        return NG_PACK_READ;
+    if (ng_core_pack.state > NG_CORE_PACK_IN)
+        return NG_PACK_READ;
+    if (ng_core_pack.state == NG_CORE_PACK_NOT_YET)
+        return ++given_waits > GIVEN_WAIT ? NG_PACK_READ : -1;
+    uint8_t *const at = gpu + OFF_PACK_FILE;
+    flush(at, ng_core_pack.bytes);
+    uint64_t sum = 1469598103934665603ull;
+    for (uint64_t i = 0; i < ng_core_pack.bytes; i++)
+        sum = (sum ^ at[i]) * 1099511628211ull;
+    if (sum != ng_core_pack.sum)
+        return NG_PACK_READ;
+    file_bytes = (uint32_t)ng_core_pack.bytes;
+    file_detail = ng_graph_check(at, ng_core_pack.bytes);
+    return file_detail ? NG_PACK_BAD : 0;
 }
 
 /* the work memory, counted first (as core/fsr3.c work_take): 0 = taken, else why not */
@@ -226,7 +264,9 @@ static int start(uint32_t count)
         return 0;
     }
     if (file_why < 0)
-        file_why = file_take();
+        file_why = given ? file_given() : file_take();
+    if (file_why < 0) /* the loader's write is not in yet */
+        return 0;
     r->file_bytes = file_bytes;
     if (file_why != 0) {
         say(NG_PACK_UNFIT, (uint32_t)file_why, file_detail);
@@ -235,6 +275,7 @@ static int start(uint32_t count)
     /* two added frames only in the mode "40 to 120" (core/show.c), as this start runs it */
     gens_max = mode_run() == 1 || count > 1 ? 2 : 1;
     run_w = shown_w, run_h = shown_h;
+    r->shown_w = run_w, r->shown_h = run_h;
     const struct ngp_header *const h = (const struct ngp_header *)(gpu + OFF_PACK_FILE);
     r->frame_w = h->frame_w, r->frame_h = h->frame_h;
     const int rc = ng_graph_open(&graph, gpu + OFF_PACK_FILE, file_bytes, run_w, run_h, gens_max, FRAME_RING, WORK_ALIGN);

@@ -133,6 +133,8 @@ struct ng_pack_report {
     volatile uint32_t grown;      /* frames it asked the game for a fresh chunk of the command buffer */
     volatile uint32_t chunk;      /* the free words of the last such chunk */
     volatile uint32_t retries;    /* times it started again after MOTION ran for the lack of room */
+    volatile uint32_t shown_w, shown_h; /* the frame size the game shows, as the pack was started for it */
+    volatile uint32_t given;      /* 1 = the game cannot open the file: the core asked the loader for it (struct ng_core_pack) */
 };
 
 /* in the core's memory (core/pace.c) */
@@ -159,6 +161,12 @@ struct ng_pace_report {
     volatile uint32_t looked_first; /* C  ... reads that found a frame's first flip on screen, or more than 8 flips
                                      *    waiting: not looked at */
     struct ng_pack_report pack;     /* C  core/pack.c */
+    /* the counter's LAG, measured (core/lag.c): from the game's flip call to the same frame on screen */
+    volatile uint32_t lag_us;  /* C  the last half second's mean, 0 = not known */
+    volatile uint32_t lag_frames; /* C  frames of the game measured */
+    volatile uint32_t lag_own; /* C  ... of them by the game's own frame on screen, the others by an added frame */
+    volatile uint32_t lag_unseen; /* C  frames whose flips were not seen on screen */
+    volatile uint32_t lag_unfit; /* C  looks whose times do not fit the frame */
 };
 
 _Static_assert(sizeof(struct ng_pace) == 40, "struct ng_pace is the 40 bytes between struct ng_live and struct ng_ui");

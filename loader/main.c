@@ -56,7 +56,7 @@ uint64_t sceKernelGetTscFrequency(void);
 #define NG_SCREEN_MEASURE_WAIT_MS 120000 /* the longest a notification waits for the display measure once the waits after
                                           * the launch are over (screen_wait_end) */
 #define NG_MVFG_DIR "/data/ps5-fg" /* ps5-mvfg's folder: its lock files are read (loader/life.c), nothing else */
-#define NG_VERSION  "1.0.0-lsfg4"
+#define NG_VERSION  "1.0.1-lsfg4-test7"
 #define NG_LAUNCH_WAIT_S 600u
 
 #ifdef NG_DEBUG_BUILD
@@ -371,6 +371,7 @@ static int watch_lines(char *out, size_t cap, const volatile struct ng_shared *p
 
 static char text[32768]; /* status.txt: with 64 XML entries listed one a line (loader/patch.c) */
 static struct ng_sensors sensors = { -1, -1, -1, -1, -1, -1 };
+static uint32_t pack_note_told; /* the last reason pack_note said (enum ng_pack_why) */
 static int screen_measure_done, screen_note_due, screen_keep_due; /* the display measure seen; a notification and the
                                                                    * screen's "no" wait for it (screen_wait_end) */
 static long long screen_wait_from; /* when frame generation could come (the waits over); 0 = not yet */
@@ -439,6 +440,7 @@ static int write_status(const char *state, int code)
                      "probe_first_bad=%u,%u got %08x want %08x\n"
                      "probe_wait_flips=%u\n"
                      "core_state=%u fail=%u detail=%lld\n"
+                     "core_read=%s\n"
                      "flips_seen=%llu\n"
                      "nop_delta=%d\n"
                      "region_phys=%#llx\ngpu_phys=%#llx\nstopped_clean=%d\nmemory_released=%u\nrelease_rc=%d\nalloc_tries=%u\ngpu_alloc_step=%u\ngpu_bytes=%#llx\ndirect_free=%#llx\ndirect_free_rc=%lld\n"
@@ -447,7 +449,12 @@ static int write_status(const char *state, int code)
                      r.game ? r.game->name : "none", state, code, r.why, r.hooked, p->probe_runs, p->probe_pass,
                      p->probe, p->probe_max_diff, p->probe_wrong_pixels, p->probe_first_bad & 0xffff,
                      p->probe_first_bad >> 16, p->probe_got, p->probe_want, p->probe_wait_flips, p->state, p->fail,
-                     (long long)p->detail, (unsigned long long)p->flips, p->nop_delta, (unsigned long long)p->region_phys, (unsigned long long)p->gpu_phys,
+                     (long long)p->detail,
+                     r.core_given > 0   ? "by the loader: the game could not read " NG_CORE_IMG " itself"
+                     : r.core_given < 0 ? "not at all: the game could not read " NG_CORE_IMG ", and the loader's write failed"
+                     : p->image_sum     ? "by the game itself"
+                                        : "-",
+                     (unsigned long long)p->flips, p->nop_delta, (unsigned long long)p->region_phys, (unsigned long long)p->gpu_phys,
                      r.stopped_clean, p->released, p->release_rc, p->alloc_tries, p->gpu_alloc_step, (unsigned long long)p->gpu_bytes,
                      (unsigned long long)p->direct_free, (long long)p->direct_free_rc, (unsigned long long)p->region,
                      (unsigned long long)p->gpu_base, (unsigned long long)r.stub_at);
@@ -658,6 +665,17 @@ static int write_status(const char *state, int code)
                           k->beats, k->frames, k->even, k->burst, k->dropped, k->refused, (unsigned)k->last_rc,
                           k->gap_us / 1000.0, k->frame_us / 1000.0, k->late_max_us / 1000.0, k->behind,
                           (unsigned)NG_PACE_BEHIND, k->looked, k->looked_off, k->looked_sets, k->looked_first);
+        char lag[24] = "not known";
+        if (k->lag_us)
+            snprintf(lag, sizeof lag, "%.1f", k->lag_us / 1000.0);
+        if (b->magic == NG_PACE_MAGIC && n > 0 && (size_t)n < sizeof text - 1024) /* core/lag.c */
+            n += snprintf(text + n, sizeof text - (size_t)n,
+                          "lag_ms=%s (the counter's LAG, measured: from the game's flip call to the same frame on screen, "
+                          "the last half second's mean; NG's waits, the GPU's work on the frame and the added frames are in "
+                          "it, the controller is not: anti_lag_us= read_to_flip) frames=%u (%u of them by the game's own "
+                          "frame on screen, the others by an added frame of it and the flips after that) not_seen=%u "
+                          "not_fitting=%u looks\n",
+                          lag, k->lag_frames, k->lag_own, k->lag_unseen, k->lag_unfit);
         else
             n += snprintf(text + n, sizeof text - (size_t)n, "vrr_pace=%d (no pacer's block in this game: flips at once)\n",
                           (int)p->cfg.vrr_pace);
@@ -690,11 +708,13 @@ static int write_status(const char *state, int code)
         const struct ng_pack_report *const k = &r.pace_report.pack;
         n += snprintf(text + n, sizeof text - (size_t)n,
                       "lsfg4=state %u (%s) why %u (%s) detail %d file_at_start %u pack %ux%u file %u fixed %u memory %llu "
-                      "passes %u generated %u first %u restarts %u no_room %u words %u room %u starts %u need %u room_low %u grown %u chunk %u retries %u\n",
+                      "passes %u generated %u first %u restarts %u no_room %u words %u room %u starts %u need %u room_low %u grown %u chunk %u retries %u "
+                      "shown %ux%u read by %s\n",
                       k->state, k->state < 7 ? state[k->state] : "?", k->why, k->why < 13 ? why[k->why] : "?", k->detail,
                       k->there, k->frame_w, k->frame_h, k->file_bytes, k->fixed_bytes,
                       (unsigned long long)k->images_bytes, k->passes, k->generated, k->first, k->restarts, k->no_room,
-                      k->words, k->room, k->starts, k->need, k->room_low, k->grown, k->chunk, k->retries);
+                      k->words, k->room, k->starts, k->need, k->room_low, k->grown, k->chunk, k->retries, k->shown_w, k->shown_h,
+                      k->given ? "the loader (the game cannot open it)" : k->there ? "the game" : "nobody");
     }
     if (n > 0 && (size_t)n < sizeof text)
         n += ng_patch_status(text + n, sizeof text - (size_t)n); /* one line per game patch */
@@ -1008,6 +1028,34 @@ static int game_held(void (*fn)(void *arg), void *arg, char *why, size_t cap)
 
 /* Twice a second while the core stays in the game: the settings file again, the status file, the rates. To end:
  * make the file NG_STOP (it is removed), or close the game. */
+/* a pack that is there and cannot run: said on the screen, once for each reason. Not the reasons that are no fault of
+ * the file's: none there, and a command buffer without the room for a while (core/pack.c pack_watch) */
+static void pack_note(const struct ng_inject_result *res)
+{
+    const struct ng_pack_report *const k = &res->pace_report.pack;
+    if (!res->pace_report_read || (k->state != NG_PACK_UNFIT && k->state != NG_PACK_REFUSED))
+        return;
+    if (!k->why || k->why == NG_PACK_NO_FILE || k->why == NG_PACK_CMD_ROOM || k->why == pack_note_told)
+        return;
+    pack_note_told = k->why;
+    char note[256];
+    int n;
+    if (k->why == NG_PACK_FRAME)
+        n = snprintf(note, sizeof note, "LSFG 4 is off: your pack is for %u x %u, the game shows %u x %u. Make a %u x %u pack. "
+                     "MOTION makes the added frames.", k->frame_w, k->frame_h, k->shown_w, k->shown_h, k->shown_w, k->shown_h);
+    else if (k->why == NG_PACK_TOO_LARGE || k->why == NG_PACK_READ || k->why == NG_PACK_BAD)
+        n = snprintf(note, sizeof note, "LSFG 4 is off: lsfg4.ngp is damaged or could not be read. Copy it again, or make it "
+                     "again. MOTION makes the added frames.");
+    else
+        n = snprintf(note, sizeof note, "LSFG 4 is off: %s. MOTION makes the added frames.",
+                     k->why == NG_PACK_FIT || k->why == NG_PACK_REACH ? "the pack does not fit this version of FGNG"
+                                                                      : "the game has too little free memory for it");
+    if (n <= 0 || n >= (int)sizeof note)
+        return;
+    ng_note(NG_NOTE_ALWAYS, "%s", note);
+    ng_bb("%s", note);
+}
+
 static int tick(struct ng_inject_result *res, struct ng_cfg *cfg)
 {
     struct ng_cfg fresh;
@@ -1048,6 +1096,7 @@ static int tick(struct ng_inject_result *res, struct ng_cfg *cfg)
     hz_question(p, cfg); /* before mode_change: a change to a 120 Hz mode waits for the screen's answer */
     mode_change(p, cfg);
     restart_step(cfg);
+    pack_note(res);
     { /* each change of added_why='s head that holds into blackbox.txt, with its time: a start falling below its mode,
        * or back */
         char why[1536];
@@ -1308,6 +1357,7 @@ static int run_once(int *launch, pid_t *game, long long *game_start)
      * (loader/screen.c); the patches' autos follow it. The setting stays as set (the menu rows show it). What is
      * prepared here is the console as known before the game runs; the launch stop decides it again (decided()) */
     memset(&screen, 0, sizeof screen);
+    pack_note_told = 0;
     screen_measure_done = 0, screen_note_due = 0, screen_keep_due = 0, screen_wait_from = 0;
     change = (struct ng_change)NG_CHANGE_INIT, change_want = -1, off_kept = 0;
     off_why_seen = NG_OFF_NOT_OFF, off_rate_seen = -1;

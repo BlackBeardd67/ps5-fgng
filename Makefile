@@ -24,8 +24,9 @@ DEF_debug   := -DNG_DEBUG_BUILD
 SWITCH_SRC := switches/switches.def common/ng_switch.h common/ng_switch.c
 COMMON_C   := common/ng_switch.c
 PATCH_C    := loader/patch.c loader/xml.c games/patch_sets.c games/gta6/patches.c games/gta6/patches_gen.c \
-              games/gta6/patches_vipatch.c
-GAMETAB_C  := loader/gametab.c loader/reset.c games/gametabs.c games/gta6/gametab_gen.c
+              games/gta6/patches_vipatch.c games/gta6/patches_1003.c games/gta6/patches_vipatch_1003.c
+GAMETAB_C  := loader/gametab.c loader/reset.c games/gametabs.c games/gta6/gametab_gen.c \
+              games/gta6/1003/gametab_gen.c
 # NG's texels for the pause menu's image (pause_image = 2), made at build time: the one-line mark FGNG at the VI's top in
 # its two looks (pink outline, sunset), each laid out for path D's quad grown 2 times (the release's 200 %) and at the
 # VI's own size (a quad the scale was refused for), the pink ones in every build and the sunset ones (pause_image_style
@@ -69,7 +70,7 @@ test: $(foreach f,$(FLAVOURS),$(BUILD)/$(f)/host/switch_test.ok) $(BUILD)/host/g
       $(foreach f,$(FLAVOURS),$(BUILD)/$(f)/host/patch_test.ok) $(foreach f,$(FLAVOURS),$(BUILD)/$(f)/host/gametab_test.ok) \
       $(BUILD)/host/gametab_gen_test.ok $(BUILD)/host/text_test.ok $(BUILD)/host/fence_test.ok $(BUILD)/host/undo_test.ok $(BUILD)/host/hold_test.ok $(BUILD)/host/blackbox_test.ok $(BUILD)/host/uiscan_test.ok $(BUILD)/host/budget_test.ok $(BUILD)/host/hud_test.ok $(foreach f,$(FLAVOURS),$(BUILD)/$(f)/host/extras_test.ok) \
       $(BUILD)/host/qr_test.ok $(foreach f,$(FLAVOURS),$(BUILD)/$(f)/host/web_test.ok) \
-      $(foreach f,$(FLAVOURS),$(BUILD)/$(f)/host/life_test.ok) $(BUILD)/host/layout_test.ok $(BUILD)/host/graph_test.ok $(BUILD)/host/ngpack_test.ok $(BUILD)/host/spare_test.ok $(BUILD)/host/antilag_test.ok \
+      $(foreach f,$(FLAVOURS),$(BUILD)/$(f)/host/life_test.ok) $(BUILD)/host/layout_test.ok $(BUILD)/host/graph_test.ok $(BUILD)/host/ngpack_test.ok $(BUILD)/host/spare_test.ok $(BUILD)/host/lag_test.ok $(BUILD)/host/antilag_test.ok \
       $(BUILD)/host/fx_test.ok $(BUILD)/host/pause_image_test.ok $(BUILD)/host/motion_test.ok $(BUILD)/host/fsr3_hud_test.ok \
       $(BUILD)/host/fsr3_uimo_test.ok $(BUILD)/host/fsr3_shadow_test.ok $(BUILD)/host/sensors_test.ok \
       $(BUILD)/host/post_test.ok
@@ -238,6 +239,13 @@ $(BUILD)/host/text_test.ok: tests/host/text_test.c core/textgrid.c core/textinfo
 $(BUILD)/host/antilag_test.ok: tests/host/antilag_test.c core/antilag.c core/antilag.h
 	@mkdir -p $(@D)
 	$(HOSTCC) -O1 -g $(WARN) -o $(@:.ok=) tests/host/antilag_test.c core/antilag.c
+	$(@:.ok=)
+	@touch $@
+
+# NG's delay, measured (core/lag.c) against drawn flip statuses
+$(BUILD)/host/lag_test.ok: tests/host/lag_test.c core/lag.c core/core.h $(wildcard common/*.h)
+	@mkdir -p $(@D)
+	$(HOSTCC) -O1 -g $(WARN) -o $(@:.ok=) tests/host/lag_test.c
 	$(@:.ok=)
 	@touch $@
 
@@ -489,7 +497,7 @@ PADSTUB_MAX := 0x80
 CORE_C     := core/entry.c core/util.c core/probe.c core/show.c core/tests.c core/counter.c core/capture.c \
               core/motion.c core/post.c core/ui.c gpu/ng_gpu_words.c common/ng_switch.c core/scene.c core/hdr.c core/fsr3.c \
               core/text.c core/textgrid.c core/textinfo.c core/hitch.c core/antilag.c core/fx.c core/pace.c \
-              core/pack.c gpu/ng_graph.c
+              core/pack.c gpu/ng_graph.c core/lag.c
 # FSR3's shaders in the core (core/blobs_fsr3.S): -DNG_FSR3_<NAME>=<its .ngs> for one flavour. In the order of
 # core/fsr3.c's S_*: tools/check_blob.py room places their code as shaders_fit does
 FSR3_BLOBS := luma down search scale of_clear of_scatter of_resolve prep skeys swrite down4 resolve clear up hud0 hud1 \

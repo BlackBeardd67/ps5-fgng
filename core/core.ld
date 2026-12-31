@@ -9,6 +9,8 @@ SECTIONS
         QUAD(ng_core_entry)
         QUAD(__image_end)
         QUAD(__memory_end)
+        ng_core_pack = .;          /* struct ng_core_pack: zeros, the loader's and core/pack.c's */
+        QUAD(0) QUAD(0) QUAD(0) QUAD(0)
     }
     .text : { *(.text .text.*) }
     .rodata : { *(.rodata .rodata.*) }
