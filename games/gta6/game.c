@@ -161,7 +161,7 @@ const struct ng_game ng_game_gta6 = {
     .shared_at = 0xe7c7000,
     .shared_bytes = 0x1000,
     .other_fg_at = 0xe7c6000,
-    .other_fg_bytes = 0x1000,
+    .other_fg_bytes = 0x40,
 
     /* the UI layer: 3840 x 2160 RGBA8, its compression data right after its 3840 x 2176 x 4 bytes. ps5-mvfg's
      * signature (dcbprobe.inc, uiauto; the search is #153 by Arctco), the same on base PS5 and Pro */

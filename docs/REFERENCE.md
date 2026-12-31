@@ -41,8 +41,19 @@ of view at 140 % (third person, first person and scopes on a PS5 Pro). Most of t
 show that a part ran, not that each case of it is right. Not looked at one by one on a console that we know of: the
 single game patches such as weather and lighter shadows, and the presets other than AUTO.
 
+1.0.1: the last test before it (1.0.1-lsfg4-test8-logs, 2026-12-31) sent reports by itself from 19 consoles in its first
+four hours: PS5 and PS5 Pro, firmware 9.60 to 14.42, game versions 01.002.001 and 01.003.001. What 1.0.1 has on top of
+it, the folders for an LFC payload (`loader/vrr_hold.h`) and the smaller check for ps5-mvfg's block, has not run on a
+console yet.
+
 ## Known issues
 
+- **"another payload or a PS Patch System patch uses the game's spare data".** Seen on some starts of 5 of those 19
+  consoles: the place NG keeps its block in is not empty at that moment, so NG writes nothing and that start runs
+  without it. What writes there is not known yet. Close the game and start it again; two of the five ran at a
+  later start.
+- **"the register import is not where version 01.003.001 has it"** on firmware 14.42: seen on 2 consoles, NG stays out
+  of the game there. The cause is not known yet.
 - **UI masks that switch off while playing.** Up to 1.0.0-beta7 the masks could switch off in a fight or at random
   times and stay off for seconds or until the next game start (the HUD is then held only by the HUD rules, next
   point). Testers' reports of beta7 showed two causes: the self-check took a weak reading of the right layer (most on a

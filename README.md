@@ -44,15 +44,16 @@
 
 | File | What it is |
 |---|---|
-| **ps5-fg-ng-1.0.0.elf** | **FGNG**, with MOTION and FSR3. For PS5 and PS5 Pro. |
-| **ps5-fg-ng-1.0.0-lsfg4.elf** | FGNG with LSFG 4.0 in MOTION's place, once its pack is on the console ([below](#lossless-scaling-lsfg-40)). |
-| **fgng-lsfg4-kit-2.tar.xz** | Makes that pack on your PC. It holds no part of Lossless Scaling. |
+| **ps5-fg-ng-1.0.1.elf** | **FGNG**, with MOTION and FSR3. For PS5 and PS5 Pro. |
+| **ps5-fg-ng-1.0.1-lsfg4.elf** | FGNG with LSFG 4.0 in MOTION's place, once its pack is on the console ([below](#lossless-scaling-lsfg-40)). |
+| **[fgng-lsfg4-kit-2.tar.xz](https://github.com/Swordpdf/ps5-fgng/releases/tag/v1.0.0)** | Makes that pack on your PC (in the 1.0.0 release, unchanged since), or use the [pack builder page](https://swordpdf.github.io/ps5-fgng/builder/). Neither holds any part of Lossless Scaling. |
 
 Send one of the two ELF files, not both. Get them from the **[latest release](https://github.com/Swordpdf/ps5-fgng/releases/latest)**.
 
 ## Getting started
 
-You need a jailbroken PS5 or PS5 Pro with an ELF loader on port 9021, and the game at version 01.002.001.
+You need a jailbroken PS5 or PS5 Pro with an ELF loader on port 9021, and the game at version 01.002.001 or
+01.003.001.
 
 1. Close the game and send the `.elf` to port 9021, or put it in your payload manager's autoload.
 2. Start the game. FGNG goes in at every start, and its logo shows after the loading screens.
@@ -66,9 +67,9 @@ send FGNG.
 
 ## Lossless Scaling (LSFG 4.0)
 
-`ps5-fg-ng-1.0.0-lsfg4.elf` makes the added frames with Lossless Scaling's frame generation, in MOTION's place.
+`ps5-fg-ng-1.0.1-lsfg4.elf` makes the added frames with Lossless Scaling's frame generation, in MOTION's place.
 FGNG ships none of it: you make a file, the pack, on a Windows PC with WSL from your own copy of Lossless Scaling, with
-the kit from the release, and put it on the console as `/data/ps5-fg-ng/lsfg4.ngp`. The steps:
+the kit or the [pack builder page](https://swordpdf.github.io/ps5-fgng/builder/), and put it on the console as `/data/ps5-fg-ng/lsfg4.ngp`. The steps:
 [docs/LSFG4.md](https://github.com/Swordpdf/ps5-fgng/blob/lsfg4/docs/LSFG4.md).
 
 - For a 4K output only. It costs the game frames: 34 to 38 FPS on a PS5 Pro at PSSR 35 %, so 102 to 114 shown.
