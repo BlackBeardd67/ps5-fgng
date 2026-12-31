@@ -5,7 +5,8 @@
 #   make gen             generated files: shader switch block, docs/SWITCHES.md
 #   make core test-inject  the in-game stub and core, and their run on the PC against a stand-in game and GPU
 #   make shaders         every .comp -> SPIR-V -> PS5 GPU code (needs glslangValidator, spirv-opt, PSBC_DIR)
-#   make loader          the payload ELF, both flavours (needs PS5_PAYLOAD_SDK)
+#   make loader          the payload ELF, both flavours (needs PS5_PAYLOAD_SDK and MBEDTLS_DIR: tools/get_mbedtls.sh)
+#   make test-send       the reports' way out (loader/send_tls.c) against a server on this PC (needs MBEDTLS_DIR, openssl)
 #   make check-release   proves that no debug text, and none of the debug build's pause pictures, is inside a release file
 #   make all             everything above
 #
@@ -44,12 +45,17 @@ WEB_C      := loader/web.c common/ng_qr.c
 CARD_GLYPHS  := assets/card_glyphs.bin
 CARD_LICENCE := assets/card_glyphs.LICENCE.txt
 WEB_SRC    := web/index.html tools/gen_webui.py switches/switches.def
+# the reports' way to FGNG's developers (loader/send.c), and Mbed TLS for its HTTPS: the release unpacked, built here
+SEND_C      := loader/send.c loader/send_tls.c
+MBEDTLS_DIR ?= third_party/mbedtls-3.6.7
+MBEDTLS_INC := -Iloader/tls -isystem $(MBEDTLS_DIR)/include -DMBEDTLS_USER_CONFIG_FILE='"ng_mbedtls_config.h"'
+MBEDTLS_O   := $(patsubst $(MBEDTLS_DIR)/library/%.c,%.o,$(wildcard $(MBEDTLS_DIR)/library/*.c))
 LIFE_C     := loader/life.c loader/blackbox.c
 LOADER_C   := loader/main.c loader/inject.c $(LIFE_C) loader/place.c loader/sensors.c loader/uiscan.c loader/text.c games/games.c games/gta6/game.c $(COMMON_C) $(PATCH_C) \
-              $(GAMETAB_C) loader/extras.c $(EXTRAS_C) loader/live.c loader/budget.c $(WEB_C)
+              $(GAMETAB_C) loader/extras.c $(EXTRAS_C) loader/live.c loader/budget.c $(WEB_C) $(SEND_C)
 
-.PHONY: all test test-inject gen ngsc shaders core loader check-release clean gen-patches gen-gametab gen-vipatch gen-card
-all: gen test shaders core test-inject loader check-release
+.PHONY: all test test-send test-inject gen ngsc shaders core loader check-release clean gen-patches gen-gametab gen-vipatch gen-card
+all: gen test shaders core test-inject test-send loader check-release
 
 # --- generated files ---
 gen: docs/SWITCHES.md $(foreach f,$(FLAVOURS),$(BUILD)/$(f)/gen/ng_switches.glsl)
@@ -73,7 +79,41 @@ test: $(foreach f,$(FLAVOURS),$(BUILD)/$(f)/host/switch_test.ok) $(BUILD)/host/g
       $(foreach f,$(FLAVOURS),$(BUILD)/$(f)/host/life_test.ok) $(BUILD)/host/layout_test.ok $(BUILD)/host/graph_test.ok $(BUILD)/host/ngpack_test.ok $(BUILD)/host/spare_test.ok $(BUILD)/host/lag_test.ok $(BUILD)/host/antilag_test.ok \
       $(BUILD)/host/fx_test.ok $(BUILD)/host/pause_image_test.ok $(BUILD)/host/motion_test.ok $(BUILD)/host/fsr3_hud_test.ok \
       $(BUILD)/host/fsr3_uimo_test.ok $(BUILD)/host/fsr3_shadow_test.ok $(BUILD)/host/sensors_test.ok \
-      $(BUILD)/host/post_test.ok
+      $(BUILD)/host/post_test.ok $(BUILD)/host/send_test.ok
+
+# the reports' outbox and sending thread (loader/send.c) with a made-up network. Its files go into $(BUILD)/host/send
+$(BUILD)/host/send_test.ok: tests/host/send_test.c loader/send.c loader/send.h loader/report.h
+	@mkdir -p $(@D)/send
+	$(HOSTCC) -O1 -g $(WARN) -fsanitize=address,undefined -pthread -o $(@:.ok=) tests/host/send_test.c loader/send.c
+	$(@:.ok=) $(@D)/send
+	@touch $@
+
+# Mbed TLS as one archive, for the PS5 (ps5) and for the test on this PC (host)
+$(BUILD)/mbedtls/ps5/%.o: $(MBEDTLS_DIR)/library/%.c loader/tls/ng_mbedtls_config.h
+	@test -n "$(PS5_PAYLOAD_SDK)" || { echo "set PS5_PAYLOAD_SDK (ps5-payload-dev SDK)"; exit 1; }
+	@mkdir -p $(@D)
+	@$(PS5_PAYLOAD_SDK)/bin/prospero-clang -w -Os -ffunction-sections -fdata-sections $(MBEDTLS_INC) -c $< -o $@
+
+$(BUILD)/mbedtls/host/%.o: $(MBEDTLS_DIR)/library/%.c loader/tls/ng_mbedtls_config.h
+	@mkdir -p $(@D)
+	@$(HOSTCC) -w -O1 -g $(MBEDTLS_INC) -c $< -o $@
+
+.PRECIOUS: $(BUILD)/mbedtls/ps5/%.o $(BUILD)/mbedtls/host/%.o # kept: a change of the loader does not build them again
+$(BUILD)/mbedtls/%/libmbedtls.a: $(addprefix $(BUILD)/mbedtls/%/,$(MBEDTLS_O))
+	@test -f $(MBEDTLS_DIR)/library/ssl_tls.c || { echo "no Mbed TLS in $(MBEDTLS_DIR): run tools/get_mbedtls.sh, or set MBEDTLS_DIR"; exit 1; }
+	llvm-ar rcs $@ $^
+
+# the real way out: a server on this PC with a certificate of the test's own making, over TLS 1.2 and 1.3; and
+# certificates that must not be taken. The first request as the server got it stays in $(BUILD)/host/send_tls/request.bin
+# (node tools/log-relay/test.mjs <that file> gives it to the relay)
+test-send: $(BUILD)/host/send_tls_test.ok
+$(BUILD)/host/send_tls_test.ok: tests/host/send_tls_test.c tests/host/send_tls_test.py loader/send_tls.c loader/send.h loader/tls/ca.h \
+                                $(BUILD)/mbedtls/host/libmbedtls.a
+	@mkdir -p $(@D)/send_tls
+	$(HOSTCC) -O1 -g $(WARN) -fsanitize=address,undefined -DNG_SEND_TEST_CA $(MBEDTLS_INC) -pthread -o $(@:.ok=) tests/host/send_tls_test.c \
+	    loader/send_tls.c $(BUILD)/mbedtls/host/libmbedtls.a
+	$(PY) tests/host/send_tls_test.py $(@:.ok=) $(@D)/send_tls
+	@touch $@
 
 # the pause image's texels (tools/gen_pause_image.py checks its own output), as C arrays for the loader
 $(PAUSE_BINS) &: tools/gen_pause_image.py tools/gen_sunset.py tools/gen_font.py
@@ -620,7 +660,8 @@ define LOADER
 $(BUILD)/$(1)/ps5-fg-ng.elf: $(LOADER_C) $(wildcard loader/*.h common/*.h) switches/switches.def \
                              $(BUILD)/$(1)/core/stub.bin $(BUILD)/$(1)/core/regstub.bin $(BUILD)/$(1)/core/applystub.bin \
                              $(BUILD)/$(1)/core/sizestub.bin $(BUILD)/$(1)/core/padstub.bin $(BUILD)/$(1)/core/core.img tools/bin2c.py \
-                             $(PAUSE_IMAGE_C) $(BUILD)/$(1)/gen/webui_bin.c $(CARD_LICENCE)
+                             $(PAUSE_IMAGE_C) $(BUILD)/$(1)/gen/webui_bin.c $(CARD_LICENCE) \
+                             loader/tls/ca.h loader/tls/ng_mbedtls_config.h $(BUILD)/mbedtls/ps5/libmbedtls.a
 	@test -n "$$(PS5_PAYLOAD_SDK)" || { echo "set PS5_PAYLOAD_SDK (ps5-payload-dev SDK)"; exit 1; }
 	@mkdir -p $$(@D)
 	$(PY) tools/bin2c.py ng_stub_bin $(BUILD)/$(1)/core/stub.bin $$(@D)/gen/stub_bin.c
@@ -631,8 +672,8 @@ $(BUILD)/$(1)/ps5-fg-ng.elf: $(LOADER_C) $(wildcard loader/*.h common/*.h) switc
 	$(PY) tools/bin2c.py ng_core_img $(BUILD)/$(1)/core/core.img $$(@D)/gen/core_img.c
 	$(PY) tools/bin2c.py ng_card_licence $(CARD_LICENCE) $$(@D)/gen/card_licence.c
 	$$(PS5_PAYLOAD_SDK)/bin/prospero-clang $(WARN) -Os -ffunction-sections -fdata-sections -Wl,--gc-sections \
-	    $(DEF_$(1)) -DNG_SWITCH_TEXT -o $$@ $(LOADER_C) $$(@D)/gen/stub_bin.c $$(@D)/gen/regstub_bin.c $$(@D)/gen/applystub_bin.c $$(@D)/gen/sizestub_bin.c $$(@D)/gen/padstub_bin.c \
-	    $$(@D)/gen/core_img.c $$(@D)/gen/card_licence.c $(PAUSE_IMAGE_C) $$(@D)/gen/webui_bin.c 2> $$@.log; rc=$$$$?; \
+	    $(DEF_$(1)) -DNG_SWITCH_TEXT $(MBEDTLS_INC) -o $$@ $(LOADER_C) $$(@D)/gen/stub_bin.c $$(@D)/gen/regstub_bin.c $$(@D)/gen/applystub_bin.c $$(@D)/gen/sizestub_bin.c $$(@D)/gen/padstub_bin.c \
+	    $$(@D)/gen/core_img.c $$(@D)/gen/card_licence.c $(PAUSE_IMAGE_C) $$(@D)/gen/webui_bin.c $(BUILD)/mbedtls/ps5/libmbedtls.a 2> $$@.log; rc=$$$$?; \
 	    grep -v 'no version information' $$@.log; rm -f $$@.log; exit $$$$rc
 	@test -s $$@ || { echo "BUILD FAILED: $$@"; exit 1; }
 	@echo "$$@ $$$$(stat -c %s $$@) bytes"

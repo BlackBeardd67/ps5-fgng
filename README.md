@@ -30,7 +30,7 @@
 | ☰ **Settings where you play** | A tab in the game's Settings menu, the game's hidden Graphics page, and a web page for your phone. |
 | ↻ **Send once** | The loader stays in the background: every start of the game gets FGNG until the console restarts. |
 | ⚙ **Patches built in** | Frame limit lifted, 120 Hz output, PSSR 35 % or 50 % on a Pro, no motion blur, vignette or lens flare, field of view, your own XML patches. |
-| ▤ **Overlay and reports** | FPS counter, stats and a frame-time graph; `report.zip`, one file with what a bug report needs and no personal data. |
+| ▤ **Overlay and reports** | FPS counter, stats and a frame-time graph; `report.zip`, one file with what a bug report needs and no personal data; it goes to us by itself after each game, unless you turn that off. |
 
 ## How it works
 
@@ -77,9 +77,14 @@ the kit from the release, and put it on the console as `/data/ps5-fg-ng/lsfg4.ng
 
 ## Problems and reports
 
-FGNG writes `/data/ps5-fg-ng/report.zip` at the end of every game start: add it to a
-[report](https://github.com/Swordpdf/ps5-fgng/issues/new/choose). It holds no account or user name, IP address or console id. Before you report, see
-the [known issues](docs/REFERENCE.md#known-issues).
+FGNG writes `/data/ps5-fg-ng/report.zip` at the end of every game start and, once the game has closed, sends it to a
+private channel of FGNG's developers by itself. A notification says so once, before the first one is sent. It holds no
+account or user name, IP address or console id; the only thing added is a random number the console made up for itself.
+To turn sending off: **Send Reports** on the settings page, or `report_send=0` in `settings.txt`. The file is still
+written then, for you to add to a [report](https://github.com/Swordpdf/ps5-fgng/issues/new/choose).
+
+Something went wrong? Say what in a [report](https://github.com/Swordpdf/ps5-fgng/issues/new/choose), with the report's number
+from the notification. Before that, see the [known issues](docs/REFERENCE.md#known-issues).
 
 ## Building and the source
 

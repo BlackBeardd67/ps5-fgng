@@ -39,6 +39,7 @@
 #include "preset.h"
 #include "restart.h"
 #include "screen.h"
+#include "send.h"
 #include "sensors.h"
 #include "uiscan.h"
 #include "text.h"
@@ -56,7 +57,7 @@ uint64_t sceKernelGetTscFrequency(void);
 #define NG_SCREEN_MEASURE_WAIT_MS 120000 /* the longest a notification waits for the display measure once the waits after
                                           * the launch are over (screen_wait_end) */
 #define NG_MVFG_DIR "/data/ps5-fg" /* ps5-mvfg's folder: its lock files are read (loader/life.c), nothing else */
-#define NG_VERSION  "1.0.1-lsfg4-test8"
+#define NG_VERSION  "1.0.1-lsfg4-test8-logs"
 #define NG_LAUNCH_WAIT_S 600u
 
 #ifdef NG_DEBUG_BUILD
@@ -287,6 +288,8 @@ static int waiting(void)
         n += ng_web_status(w + n, sizeof w - (size_t)n);
     if (n > 0 && (size_t)n < sizeof w - 400 && ng_extras_report_said()[0])
         n += snprintf(w + n, sizeof w - (size_t)n, "%s", ng_extras_report_said());
+    if (n > 0 && (size_t)n < sizeof w - 400)
+        n += ng_send_status(w + n, sizeof w - (size_t)n);
     if (n > 0 && (size_t)n < sizeof w && ng_life_wait_status_due(w, (size_t)n, now_ms(), closing_changed) &&
         write_file(NG_STATUS, w, (size_t)n) == 0)
         ng_life_wait_status_written(now_ms());
@@ -1255,6 +1258,7 @@ static int starting(void)
     web_follow(&now);
     ng_life_quiet(!NG_SW(&now, intro));
     ng_life_closing_check(now_ms(), 1); /* the game before still in the system's list while this one starts */
+    ng_send_hold(); /* no report is sent from here on until NG is out of this game (loader/extras.c's ticks) */
     left_go = ng_life_start(&now, lr.already, left_why, sizeof left_why);
     went_in = left_go == NG_LIFE_GO;
     return went_in;
@@ -1647,8 +1651,12 @@ static int run_once(int *launch, pid_t *game, long long *game_start)
     const int problem_rep = rep == 0 && due == NG_REPORT_PROBLEM;
     int spoke = say_why(launch_code, code, problem_rep);
     if (!spoke && problem_rep) {
-        ng_note(NG_NOTE_ALWAYS, "report.zip was written for this start: /data/ps5-fg-ng/report.zip (after another game: "
-                                "report-prev.zip). If something went wrong, send it with your problem report.");
+        if (ng_extras_report_goes())
+            ng_note(NG_NOTE_ALWAYS, "report number %u of this start goes to FGNG's developers by itself. If something went wrong, "
+                                    "say what, with that number.", ng_report_number());
+        else
+            ng_note(NG_NOTE_ALWAYS, "report.zip was written for this start: /data/ps5-fg-ng/report.zip (after another game: "
+                                    "report-prev.zip). If something went wrong, send it with your problem report.");
         spoke = 1;
     }
     if (spoke || rep == 0)
@@ -1777,6 +1785,7 @@ int main(void)
         return 1; /* another loader is with the running game (notified) */
     }
     ng_sensors_start();
+    ng_extras_send(kernel_get_fw_version() >> 16); /* this loader stays: it sends what waits, too */
     {
         struct ng_cfg cfg; /* the settings page, from now on in each of the loader's long waits (loader/web.c) */
         load_settings(&cfg);
@@ -1805,6 +1814,7 @@ int main(void)
             break;
     }
     ng_web_stop();
+    ng_send_stop();
     ng_bb("loader ends: %s", replaced ? "a newer loader took over" : "the stop file was made");
     if (!replaced)
         ng_life_drop();
